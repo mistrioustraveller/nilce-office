@@ -35,6 +35,6 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Nilce Office"
     },
-    "publish": [{ "provider": "github", "owner": "mistrioustraveller", "repo": "nilce-office" }]
+    "publish": [{ "provider": "github", "owner": "mistrioustraveller", "repo": "nilce-office", "releaseType": "release" }]
   }
 }

@@ -11,6 +11,7 @@
     <div class="brand"><span class="logo">N</span> Nilce Office</div>
     <nav>
       <button class="nav-item active" data-view="home">Home</button>
+      <button class="nav-item" data-view="docs">Docs</button>
       <button class="nav-item" data-view="settings">AI settings</button>
       <button class="nav-item" data-view="about">About</button>
     </nav>
@@ -22,11 +23,11 @@
       <h1>Welcome to Nilce Office</h1>
       <p class="lead">A free, open-source office suite with AI built in.</p>
       <div class="tiles">
-        <article class="tile docs">
+        <article class="tile docs clickable" data-view="docs">
           <div class="tile-icon">W</div>
           <h2>Nilce Docs</h2>
           <p>Write documents with AI grammar fixes, rewriting styles, translation, e-signatures and email.</p>
-          <span class="badge">Coming in the next update</span>
+          <span class="badge ready">Open</span>
         </article>
         <article class="tile slides">
           <div class="tile-icon">P</div>
@@ -40,6 +41,57 @@
           <p>Spreadsheets where AI writes, explains and checks your formulas.</p>
           <span class="badge">Planned</span>
         </article>
+      </div>
+    </section>
+
+    <section id="view-docs" class="view wide">
+      <div class="doc-bar">
+        <button id="doc-new">New</button>
+        <button id="doc-open">Open</button>
+        <button id="doc-save" class="primary">Save as .docx</button>
+        <span id="doc-name" class="hint">Untitled</span>
+        <span id="doc-status" class="hint"></span>
+      </div>
+      <div class="doc-layout">
+        <div class="doc-main">
+          <div class="toolbar">
+            <select id="fmt-block" title="Style">
+              <option value="p">Paragraph</option><option value="h1">Heading 1</option>
+              <option value="h2">Heading 2</option><option value="h3">Heading 3</option>
+            </select>
+            <button data-cmd="bold" title="Bold"><b>B</b></button>
+            <button data-cmd="italic" title="Italic"><i>I</i></button>
+            <button data-cmd="underline" title="Underline"><u>U</u></button>
+            <button data-cmd="insertUnorderedList" title="Bullets">&bull; List</button>
+            <button data-cmd="insertOrderedList" title="Numbers">1. List</button>
+            <button data-cmd="undo" title="Undo">Undo</button>
+            <button data-cmd="redo" title="Redo">Redo</button>
+          </div>
+          <div class="page-wrap"><div id="editor" class="page" contenteditable="true" spellcheck="true"><p><br></p></div></div>
+        </div>
+        <aside class="ai-panel">
+          <h3>AI assistant</h3>
+          <p class="hint">Select text, or leave nothing selected to use the whole document.</p>
+          <button class="ai-btn" data-ai="fix">Fix grammar and spelling</button>
+          <label>Rewrite style
+            <select id="ai-style">
+              <option>professional</option><option>friendly</option><option>formal</option>
+              <option>concise</option><option>persuasive</option><option>simple and clear</option>
+            </select>
+          </label>
+          <button class="ai-btn" data-ai="rewrite">Rewrite</button>
+          <label>Translate to
+            <select id="ai-lang">
+              <option>English</option><option>Spanish</option><option>Portuguese</option>
+              <option>French</option><option>German</option><option>Italian</option>
+              <option>Chinese</option><option>Japanese</option>
+            </select>
+          </label>
+          <button class="ai-btn" data-ai="translate">Translate</button>
+          <button class="ai-btn" data-ai="shorten">Make shorter</button>
+          <button class="ai-btn" data-ai="expand">Make longer</button>
+          <div id="ai-status" class="hint"></div>
+        </aside>
       </div>
     </section>
 

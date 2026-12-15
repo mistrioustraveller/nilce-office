@@ -4,7 +4,7 @@ A free, open-source office suite for Windows with AI built in.
 
 | App | What the AI does | Status |
 | --- | --- | --- |
-| **Nilce Docs** (Word-style) | Grammar and spelling fixes, rewriting in different styles, translation, e-signatures, send by email | Next |
+| **Nilce Docs** (Word-style) | Grammar and spelling fixes, rewriting in different styles, translation. E-signatures and email are next. | Available (open/save .docx) |
 | **Nilce Slides** (PowerPoint-style) | AI layouts and design, image creation for slides | Planned |
 | **Nilce Sheets** (Excel-style) | Writes, explains and checks formulas and calculations | Planned |
 
@@ -36,9 +36,8 @@ npm run dist     # build the Windows installer into dist/
 
 ## Release a new version
 
-1. Update `version` in `package.json`.
-2. Push a tag such as `v0.2.0`.
-3. GitHub Actions builds the installer and publishes it on the Releases page.
+1. Update `version` in `package.json` and push to `main`.
+2. GitHub Actions builds the installer and publishes it on the Releases page (you can also run it by hand from the Actions tab).
 
 ## License
 

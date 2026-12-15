@@ -1,5 +1,8 @@
 // Nilce Office: main process.
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const mammoth = require('mammoth');
+const HTMLToDOCX = require('html-to-docx');
+const { runAction } = require('./ai');
 const path = require('path');
 const fs = require('fs');
 
@@ -59,6 +62,49 @@ function createWindow() {
 
 ipcMain.handle('settings:get', () => readSettings());
 ipcMain.handle('settings:set', (_e, next) => writeSettings(next));
+ipcMain.handle('docs:open', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(win, {
+    filters: [{ name: 'Documents', extensions: ['docx', 'html', 'txt'] }],
+    properties: ['openFile']
+  });
+  if (r.canceled) return null;
+  const file = r.filePaths[0];
+  const ext = path.extname(file).toLowerCase();
+  let html;
+  if (ext === '.docx') {
+    html = (await mammoth.convertToHtml({ path: file })).value;
+  } else {
+    const raw = fs.readFileSync(file, 'utf8');
+    html = ext === '.html' ? raw : raw.split(/\r?\n/).map((l) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('');
+  }
+  return { file, name: path.basename(file), html };
+});
+
+ipcMain.handle('docs:save', async (e, { html, file }) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  let target = file && file.toLowerCase().endsWith('.docx') ? file : null;
+  if (!target) {
+    const r = await dialog.showSaveDialog(win, {
+      defaultPath: file ? file.replace(/\.[^.]+$/, '.docx') : 'Document.docx',
+      filters: [{ name: 'Word document', extensions: ['docx'] }]
+    });
+    if (r.canceled) return null;
+    target = r.filePath;
+  }
+  const doc = await HTMLToDOCX(`<!DOCTYPE html><html><body>${html}</body></html>`, null, {});
+  fs.writeFileSync(target, Buffer.from(doc));
+  return { file: target, name: path.basename(target) };
+});
+
+ipcMain.handle('ai:run', async (_e, { action, text, options }) => {
+  try {
+    return { ok: true, text: await runAction(readSettings(), action, text, options) };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+});
+
 ipcMain.handle('app:version', () => app.getVersion());
 
 app.whenReady().then(() => {

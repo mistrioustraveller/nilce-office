@@ -26,13 +26,21 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build installer
-        if: ${{ github.event_name == 'pull_request' }}
         run: npm run dist
-      - name: Build and publish release
+      - name: Publish release
         if: ${{ github.event_name != 'pull_request' }}
-        run: npm run release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          FILES="dist/Nilce-Office-Setup-$VERSION.exe dist/Nilce-Office-Setup-$VERSION.exe.blockmap dist/latest.yml"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" $FILES --target "$GITHUB_SHA" --title "Nilce Office $VERSION" --generate-notes
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Nilce-Office-Setup

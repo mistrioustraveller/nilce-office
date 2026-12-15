@@ -12,8 +12,8 @@
     const head = document.createElement('p');
     head.className = any ? 'badge-ok' : 'hint';
     head.textContent = any
-      ? 'Listo: la IA gratuita está instalada y funciona sin internet.'
-      : 'Aún no hay IA instalada. Descárgala una vez (gratis) y todo funciona sin cuentas ni claves. Mientras tanto se usa un servicio en línea gratuito, que puede ser lento.';
+      ? 'Lista: la IA gratuita está integrada y funciona sin internet.'
+      : 'No se encontró la IA integrada. Puedes descargarla (gratis); mientras tanto se usa un servicio en línea gratuito, que puede ser lento.';
     el.appendChild(head);
     st.models.forEach((m) => {
       const row = document.createElement('div');

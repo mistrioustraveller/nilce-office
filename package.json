@@ -1,7 +1,7 @@
 {
   "name": "nilce-office",
   "productName": "Nilce Office",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Free, open-source AI office suite for Windows: Docs, Slides and Sheets.",
   "main": "main.js",
   "author": "Nilce Office contributors",
@@ -74,6 +74,15 @@
     "asarUnpack": [
       "node_modules/node-llama-cpp/**",
       "node_modules/@node-llama-cpp/win-x64/**"
+    ],
+    "extraResources": [
+      {
+        "from": "build-models",
+        "to": "models",
+        "filter": [
+          "*.gguf"
+        ]
+      }
     ]
   },
   "dependencies": {

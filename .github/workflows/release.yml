@@ -26,6 +26,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Download the bundled free AI model
+        shell: bash
+        run: |
+          mkdir -p build-models
+          curl -fL --retry 5 -o build-models/qwen2.5-1.5b-instruct-q4_k_m.gguf https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
+          ls -l build-models
       - name: Build installer
         run: npm run dist
       - name: Publish release

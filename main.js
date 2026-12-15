@@ -351,6 +351,7 @@ ipcMain.handle('ai:image', async (_e, { prompt, w, h }) => {
   }
 });
 
+if (app.isPackaged) localAi.setBundledDir(path.join(process.resourcesPath, 'models'));
 const modelsDir = () => path.join(app.getPath('userData'), 'models');
 
 ipcMain.handle('ai:run', async (_e, { action, text, options }) => {

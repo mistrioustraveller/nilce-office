@@ -17,7 +17,13 @@ const MODELS = [
   }
 ];
 
-const modelPath = (dir, m) => path.join(dir, m.file);
+// Models shipped inside the installer live in <resources>/models.
+let bundledDir = null;
+function setBundledDir(d) { bundledDir = d; }
+function modelPath(dir, m) {
+  if (bundledDir) { const b = path.join(bundledDir, m.file); if (fs.existsSync(b)) return b; }
+  return path.join(dir, m.file);
+}
 
 function listModels(dir) {
   return MODELS.map((m) => ({ id: m.id, name: m.name, description: m.description, size: m.size, downloaded: fs.existsSync(modelPath(dir, m)) }));
@@ -147,4 +153,4 @@ function complete(file, system, user, { schema, maxTokens = 2048 } = {}) {
   return job;
 }
 
-module.exports = { MODELS, listModels, activeModel, modelPath, download, cancelDownload, removeModel, complete, unload };
+module.exports = { setBundledDir, MODELS, listModels, activeModel, modelPath, download, cancelDownload, removeModel, complete, unload };

@@ -5,7 +5,7 @@ A free, open-source office suite for Windows with AI built in.
 | App | What the AI does | Status |
 | --- | --- | --- |
 | **Nilce Docs** (Word-style) | Grammar and spelling fixes, rewriting in different styles, translation. Fonts, sizes, colors, tables, images, WordArt, find and replace, print. Save as .docx, .pdf, .html, .txt, .md, .rtf. | Available |
-| **Nilce Slides** (PowerPoint-style) | AI layouts and design, image creation for slides | Planned |
+| **Nilce Slides** (PowerPoint-style) | Create a whole presentation from a topic, AI layouts and themes, AI images. Open and save .pptx, export PDF, present full screen. | Available |
 | **Nilce Sheets** (Excel-style) | Writes and explains formulas. Open and save .xlsx. | Available |
 
 ## Download
@@ -13,6 +13,10 @@ A free, open-source office suite for Windows with AI built in.
 Get the latest `Nilce-Office-Setup-x.y.z.exe` from the [Releases page](https://github.com/mistrioustraveller/nilce-office/releases) and run it.
 
 > Windows may show a SmartScreen warning because the installer is not code-signed yet. Click **More info**, then **Run anyway**.
+
+## AI images
+
+Images are created from a text description in Slides (picture boxes) and in Docs (**AI image** button). By default Nilce uses the free [Pollinations](https://pollinations.ai) service: no key, pictures up to 768 px with a small logo, about one image every 45 seconds, and the description you type is sent to that service. For fully offline use, run [Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) with `--api` and select it in **AI settings**.
 
 ## Sign and share
 

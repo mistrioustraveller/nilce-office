@@ -15,5 +15,7 @@ contextBridge.exposeInMainWorld('nilce', {
   shareVerify: () => ipcRenderer.invoke('share:verify'),
   exportDocx: (html) => ipcRenderer.invoke('export:docx', html),
   exportPdf: (html) => ipcRenderer.invoke('export:pdf', html),
+  exportSlidesPdf: (html) => ipcRenderer.invoke('export:slidesPdf', html),
+  aiImage: (prompt, w, h) => ipcRenderer.invoke('ai:image', { prompt, w, h }),
   version: () => ipcRenderer.invoke('app:version')
 });

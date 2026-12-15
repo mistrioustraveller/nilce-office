@@ -124,3 +124,40 @@ export async function univerToXlsx(snapshot) {
   }
   return wb.xlsx.writeBuffer();
 }
+
+// ---- Other formats for Save As ----
+function grid(snapshot, sheetId) {
+  const sheet = snapshot.sheets[sheetId || snapshot.sheetOrder[0]];
+  const data = sheet.cellData || {};
+  let maxR = -1;
+  let maxC = -1;
+  for (const [r, cols] of Object.entries(data)) {
+    for (const [c, cell] of Object.entries(cols)) {
+      if (cell.v === undefined || cell.v === null || cell.v === '') continue;
+      maxR = Math.max(maxR, Number(r)); maxC = Math.max(maxC, Number(c));
+    }
+  }
+  const rows = [];
+  for (let r = 0; r <= maxR; r += 1) {
+    const row = [];
+    for (let c = 0; c <= maxC; c += 1) {
+      const cell = data[r] && data[r][c];
+      row.push(cell && cell.v !== undefined && cell.v !== null ? cell.v : '');
+    }
+    rows.push(row);
+  }
+  return { name: sheet.name, rows };
+}
+
+export function univerToCsv(snapshot, sheetId) {
+  const { rows } = grid(snapshot, sheetId);
+  const q = (v) => { const s = String(v); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return '\uFEFF' + rows.map((r) => r.map(q).join(',')).join('\r\n') + '\r\n';
+}
+
+export function univerToHtmlTable(snapshot, sheetId) {
+  const { name, rows } = grid(snapshot, sheetId);
+  const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const body = rows.map((r, i) => `<tr>${r.map((v) => (i === 0 ? `<th>${esc(v)}</th>` : `<td>${esc(v)}</td>`)).join('')}</tr>`).join('');
+  return { name, html: `<h2>${esc(name)}</h2><table><tbody>${body}</tbody></table>` };
+}

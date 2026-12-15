@@ -7,6 +7,15 @@ function showView(name) {
   $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   if (name === 'sheets') openSheets();
+  if (name === 'slides') openSlides();
+}
+
+let slidesReady = false;
+function openSlides() {
+  if (slidesReady) { setTimeout(() => window.dispatchEvent(new Event('resize')), 0); return; }
+  slidesReady = true;
+  NilceSlidesApp.wireSlidesUi();
+  setTimeout(() => NilceSlidesApp.initSlides(), 0);
 }
 
 let sheetsReady = false;
@@ -32,7 +41,8 @@ function showProviderFields() {
 async function loadSettings() {
   const s = await window.nilce.getSettings();
   form.aiProvider.value = s.aiProvider;
-  for (const key of ['ollamaUrl', 'ollamaModel', 'apiBaseUrl', 'apiKey', 'apiModel']) {
+  form.imageProvider.value = s.imageProvider || 'pollinations';
+  for (const key of ['ollamaUrl', 'ollamaModel', 'apiBaseUrl', 'apiKey', 'apiModel', 'sdUrl', 'imageBaseUrl', 'imageKey', 'imageModel']) {
     form[key].value = s[key] || '';
   }
   showProviderFields();
@@ -219,6 +229,11 @@ $$('.ai-btn').forEach((btn) => {
 function ensureSheets() { openSheets(); }
 
 async function openInSuite(doc) {
+  if (doc.kind === 'slides') {
+    showView('slides');
+    await NilceSlidesApp.openSlidesBytes(doc.data, doc.name, doc.file);
+    return;
+  }
   if (doc.kind === 'sheets') {
     showView('sheets');
     ensureSheets();
@@ -241,6 +256,11 @@ $('#suite-new-doc').addEventListener('click', () => {
   setDoc('', null, 'Untitled');
 });
 
+$('#suite-new-slides').addEventListener('click', () => {
+  showView('slides');
+  NilceSlidesApp.newSlides();
+});
+
 $('#suite-new-sheet').addEventListener('click', () => {
   showView('sheets');
   ensureSheets();
@@ -253,31 +273,33 @@ let shareApp = null;
 
 function currentApp() {
   if ($('#view-sheets').classList.contains('active')) return 'sheets';
+  if ($('#view-slides').classList.contains('active')) return 'slides';
   if ($('#view-docs').classList.contains('active')) return 'docs';
   return null;
 }
 
 $('#suite-share').addEventListener('click', async () => {
   shareApp = currentApp();
-  if (!shareApp) { alert('Open a document or spreadsheet first.'); return; }
+  if (!shareApp) { alert('Open a document, spreadsheet or presentation first.'); return; }
   const s = await window.nilce.getSettings();
   $('#share-signer').value = s.signerName || '';
   $('#share-signer-email').value = s.signerEmail || '';
   const isSheet = shareApp === 'sheets';
   const pdfOption = document.querySelector('input[name=share-mode][value=pdf]');
   pdfOption.disabled = isSheet;
+  document.querySelector('input[name=share-mode][value=file]').parentElement.lastChild.textContent = ' The file itself plus a signature file (.docx, .xlsx or .pptx)';
   document.querySelector('input[name=share-mode][value=file]').checked = isSheet;
   pdfOption.checked = !isSheet;
   const base = baseNameFor(shareApp);
-  $('#share-target').textContent = `${isSheet ? 'Spreadsheet' : 'Document'}: ${base}`;
+  $('#share-target').textContent = `${isSheet ? 'Spreadsheet' : shareApp === 'slides' ? 'Presentation' : 'Document'}: ${base}`;
   $('#share-subject').value = base;
   $('#share-status').textContent = '';
   modal.hidden = false;
 });
 
 function baseNameFor(app) {
-  const name = app === 'sheets' ? NilceSheetsApp.sheetBaseName() : $('#doc-name').textContent;
-  return (name || 'Untitled').replace(/\.(docx|xlsx|html|txt)$/i, '');
+  const name = app === 'sheets' ? NilceSheetsApp.sheetBaseName() : app === 'slides' ? NilceSlidesApp.slidesBaseName() : $('#doc-name').textContent;
+  return (name || 'Untitled').replace(/\.(docx|xlsx|pptx|html|txt)$/i, '');
 }
 
 async function shareArgs() {
@@ -288,6 +310,7 @@ async function shareArgs() {
     to: $('#share-to').value, subject: $('#share-subject').value, body: $('#share-body').value
   };
   if (shareApp === 'docs') args.html = editor.innerHTML;
+  else if (shareApp === 'slides') { args.html = NilceSlidesApp.slidesPdfHtml(); args.bytes = await NilceSlidesApp.slidesPptxBytes(); }
   else args.xlsx = await NilceSheetsApp.sheetXlsxBytes();
   return args;
 }
@@ -448,4 +471,36 @@ $('#wa-insert').addEventListener('click', () => {
   waModal.hidden = true;
   restoreSelection();
   document.execCommand('insertHTML', false, `<p>${NilceDocsTools.wordArtHtml(text, waStyle)}</p>`);
+});
+
+// ---------------- AI images (shared by Docs and Slides) ----------------
+window.nilceGenerateImage = async (prompt, w, h) => {
+  const res = await window.nilce.aiImage(prompt, w, h);
+  if (!res.ok) throw new Error(res.error);
+  return res.src;
+};
+
+const aiImgModal = $('#aiimage-modal');
+let aiImgSrc = null;
+$('#insert-aiimage').addEventListener('click', () => { aiImgModal.hidden = false; });
+$('#aiimg-close').addEventListener('click', () => (aiImgModal.hidden = true));
+$('#aiimg-generate').addEventListener('click', async () => {
+  const prompt = $('#aiimg-prompt').value.trim();
+  if (!prompt) return;
+  const [w, h] = $('#aiimg-shape').value.split('x').map(Number);
+  const st = $('#aiimg-status');
+  st.hidden = false; st.className = 'hint'; st.textContent = 'Creating the picture, this can take up to a minute...';
+  $('#aiimg-generate').disabled = true; $('#aiimg-insert').disabled = true;
+  try {
+    aiImgSrc = await window.nilceGenerateImage(prompt, w, h);
+    $('#aiimg-preview').src = aiImgSrc; $('#aiimg-preview').style.display = 'block';
+    st.hidden = true; $('#aiimg-insert').disabled = false;
+  } catch (err) { st.className = 'hint error'; st.textContent = err.message; }
+  $('#aiimg-generate').disabled = false;
+});
+$('#aiimg-insert').addEventListener('click', () => {
+  if (!aiImgSrc) return;
+  aiImgModal.hidden = true;
+  restoreSelection();
+  document.execCommand('insertHTML', false, `<p><img src="${aiImgSrc}" alt="AI image: ${$('#aiimg-prompt').value.replace(/"/g, '')}" width="480"></p>`);
 });

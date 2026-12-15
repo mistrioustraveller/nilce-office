@@ -3,7 +3,7 @@ import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
 import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core';
 import sheetsCoreEnUS from '@univerjs/preset-sheets-core/locales/en-US';
 import '@univerjs/preset-sheets-core/lib/index.css';
-import { xlsxToUniver, univerToXlsx } from './xlsx-convert.js';
+import { xlsxToUniver, univerToXlsx, univerToCsv, univerToHtmlTable } from './xlsx-convert.js';
 
 let univerAPI = null;
 let currentFile = null;
@@ -66,6 +66,32 @@ export function sheetBaseName() {
 }
 
 export function wireSheetsUi() {
+  document.getElementById('sheet-saveas').addEventListener('change', async (ev) => {
+    const fmt = ev.target.value;
+    ev.target.value = '';
+    if (!fmt) return;
+    try {
+      const wb = univerAPI.getActiveWorkbook();
+      const snapshot = wb.save();
+      const sheetId = wb.getActiveSheet().getSheetId();
+      const base = sheetBaseName();
+      const enc = (t) => new TextEncoder().encode(t);
+      let data; let label;
+      if (fmt === 'xlsx') { data = new Uint8Array(await univerToXlsx(snapshot)); label = 'Excel workbook'; }
+      else if (fmt === 'csv') { data = enc(univerToCsv(snapshot, sheetId)); label = 'CSV (comma separated)'; }
+      else if (fmt === 'html') {
+        const t = univerToHtmlTable(snapshot, sheetId);
+        data = enc(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${base}</title><style>body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}th{background:#f0f0f7}</style></head><body>${t.html}</body></html>`);
+        label = 'Web page';
+      } else {
+        data = await window.nilce.exportPdf(univerToHtmlTable(snapshot, sheetId).html);
+        label = 'PDF';
+      }
+      const res = await window.nilce.saveBinary({ data, file: `${base}.${fmt}`, ext: fmt, label, forceDialog: true });
+      setStatus(res ? `Saved as ${res.name}` : '');
+    } catch (e) { setStatus(`Could not save: ${e.message}`, true); }
+  });
+
   document.getElementById('sheet-save').addEventListener('click', async () => {
     try {
       const snapshot = univerAPI.getActiveWorkbook().save();

@@ -2,7 +2,7 @@
 const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const mammoth = require('mammoth');
 const HTMLToDOCX = require('html-to-docx');
-const { runAction } = require('./ai');
+const { runAction, generateImage } = require('./ai');
 const os = require('os');
 const sign = require('./sign');
 const path = require('path');
@@ -16,6 +16,11 @@ const DEFAULT_SETTINGS = {
   apiKey: '',
   apiModel: '',
   language: 'en',
+  imageProvider: 'pollinations',
+  imageBaseUrl: '',
+  imageKey: '',
+  imageModel: '',
+  sdUrl: 'http://127.0.0.1:7860',
   signerName: '',
   signerEmail: ''
 };
@@ -84,15 +89,17 @@ ipcMain.handle('suite:open', async (e) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const r = await dialog.showOpenDialog(win, {
     filters: [
-      { name: 'Office files', extensions: ['docx', 'xlsx', 'html', 'txt'] },
+      { name: 'Office files', extensions: ['docx', 'xlsx', 'pptx', 'html', 'txt'] },
       { name: 'Documents', extensions: ['docx', 'html', 'txt'] },
-      { name: 'Spreadsheets', extensions: ['xlsx'] }
+      { name: 'Spreadsheets', extensions: ['xlsx'] },
+      { name: 'Presentations', extensions: ['pptx'] }
     ],
     properties: ['openFile']
   });
   if (r.canceled) return null;
   const file = r.filePaths[0];
   const ext = path.extname(file).toLowerCase().slice(1);
+  if (ext === 'pptx') return { kind: 'slides', file, name: path.basename(file), data: new Uint8Array(fs.readFileSync(file)) };
   if (ext === 'xlsx') return { kind: 'sheets', file, name: path.basename(file), data: new Uint8Array(fs.readFileSync(file)) };
   return { kind: 'docs', ...(await loadDocFile(file)) };
 });
@@ -139,11 +146,13 @@ ipcMain.handle('files:saveBinary', async (e, { data, file, ext, label, forceDial
 
 
 // ---- Export, electronic signature and email (shared by every app) ----
-async function htmlToPdf(html) {
+async function htmlToPdf(html, opts = {}) {
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
-  const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.5}p{margin:0 0 8pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}img{max-width:100%}</style></head><body>${html}</body></html>`;
+  const page = opts.slides ? `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${html}</body></html>` : `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.5}p{margin:0 0 8pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}img{max-width:100%}</style></head><body>${html}</body></html>`;
   await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page));
-  const pdf = await win.webContents.printToPDF({ pageSize: 'Letter', margins: { marginType: 'default' } });
+  const pdf = await win.webContents.printToPDF(opts.slides
+    ? { pageSize: { width: 10, height: 5.625 }, margins: { marginType: 'none' }, printBackground: true, preferCSSPageSize: true }
+    : { pageSize: 'Letter', margins: { marginType: 'default' }, printBackground: true });
   win.destroy();
   return pdf;
 }
@@ -157,22 +166,24 @@ function identityFor(name, email) {
 }
 
 // Builds the file that will be shared: a signed PDF, or the original file plus a signature file.
-async function buildShare({ app: appKind, html, xlsx, baseName, mode, signer, signerEmail }) {
+async function buildShare({ app: appKind, html, xlsx, bytes: given, baseName, mode, signer, signerEmail }) {
   const name = (signer || '').trim();
   if (!name) throw new Error('Enter the signer name first.');
   const identity = identityFor(name, signerEmail);
   const files = [];
   if (mode === 'pdf') {
-    if (appKind !== 'docs') throw new Error('PDF export is available for documents.');
-    const pdf = await htmlToPdf(html);
+    if (appKind === 'sheets') throw new Error('PDF export is available for documents and presentations.');
+    const pdf = await htmlToPdf(html, { slides: appKind === 'slides' });
     const signed = await sign.signPdf(pdf, identity, { name });
     files.push({ name: `${baseName}.pdf`, data: signed, type: 'application/pdf' });
   } else {
-    const ext = appKind === 'docs' ? 'docx' : 'xlsx';
-    const bytes = appKind === 'docs' ? await docToDocx(html) : Buffer.from(xlsx);
-    const type = appKind === 'docs'
-      ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const ext = { docs: 'docx', sheets: 'xlsx', slides: 'pptx' }[appKind];
+    const bytes = appKind === 'docs' ? await docToDocx(html) : Buffer.from(given || xlsx);
+    const type = {
+      docs: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      sheets: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      slides: 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    }[appKind];
     files.push({ name: `${baseName}.${ext}`, data: bytes, type });
     const sig = sign.signFileDetached(bytes, identity, { name, fileName: `${baseName}.${ext}` });
     files.push({ name: `${baseName}.${ext}.nilce-signature.json`, data: Buffer.from(JSON.stringify(sig, null, 2)), type: 'application/json' });
@@ -182,6 +193,7 @@ async function buildShare({ app: appKind, html, xlsx, baseName, mode, signer, si
 
 // Conversions used by Save As (the renderer asks, the main process converts).
 ipcMain.handle('export:docx', async (_e, html) => new Uint8Array(await docToDocx(html)));
+ipcMain.handle('export:slidesPdf', async (_e, html) => new Uint8Array(await htmlToPdf(html, { slides: true })));
 ipcMain.handle('export:pdf', async (_e, html) => new Uint8Array(await htmlToPdf(html)));
 
 ipcMain.handle('share:save', async (e, args) => {
@@ -224,6 +236,14 @@ ipcMain.handle('share:verify', async (e) => {
   const sigFile = `${file}.nilce-signature.json`;
   if (!fs.existsSync(sigFile)) return { ok: false, error: 'No signature file (.nilce-signature.json) found next to this file. Signed PDFs can be checked in any PDF reader.' };
   return { ok: true, ...sign.verifyFileSignature(fs.readFileSync(file), JSON.parse(fs.readFileSync(sigFile, 'utf8'))) };
+});
+
+ipcMain.handle('ai:image', async (_e, { prompt, w, h }) => {
+  try {
+    return { ok: true, src: await generateImage(readSettings(), prompt, w, h) };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
 });
 
 ipcMain.handle('ai:run', async (_e, { action, text, options }) => {

@@ -14,6 +14,7 @@
       <button class="nav-item active" data-view="home">Home</button>
       <button class="nav-item" data-view="docs">Docs</button>
       <button class="nav-item" data-view="sheets">Sheets</button>
+      <button class="nav-item" data-view="slides">Slides</button>
       <button class="nav-item" data-view="settings">AI settings</button>
       <button class="nav-item" data-view="about">About</button>
     </nav>
@@ -25,6 +26,7 @@
       <button id="suite-open" class="primary">Open file...</button>
       <button id="suite-new-doc">New document</button>
       <button id="suite-new-sheet">New spreadsheet</button>
+      <button id="suite-new-slides">New presentation</button>
       <span class="spacer"></span>
       <button id="suite-share" title="Sign, export to PDF or email the current file">Sign and share</button>
       <button id="suite-verify" title="Check a signature">Verify signature</button>
@@ -39,11 +41,11 @@
           <p>Write documents with AI grammar fixes, rewriting styles, translation, e-signatures and email.</p>
           <span class="badge ready">Open</span>
         </article>
-        <article class="tile slides">
+        <article class="tile slides clickable" data-view="slides">
           <div class="tile-icon">P</div>
           <h2>Nilce Slides</h2>
           <p>Presentations with AI layouts, design suggestions and image creation.</p>
-          <span class="badge">Planned</span>
+          <span class="badge ready">Open</span>
         </article>
         <article class="tile sheets clickable" data-view="sheets">
           <div class="tile-icon">X</div>
@@ -116,6 +118,7 @@
             <button id="insert-image" title="Insert image">Image</button>
             <input id="image-input" type="file" accept="image/*" hidden>
             <button id="insert-wordart" title="Insert WordArt">WordArt</button>
+            <button id="insert-aiimage" title="Create a picture with AI">AI image</button>
             <span class="tb-group"><input id="link-url" type="text" placeholder="https://..." title="Link address"><button id="insert-link">Link</button></span>
             <button id="insert-hr" title="Horizontal line">Line</button>
             <button id="insert-pagebreak" title="Page break">Page break</button>
@@ -161,7 +164,14 @@
 
     <section id="view-sheets" class="view wide">
       <div class="doc-bar">
-        <button id="sheet-save" class="primary">Save as .xlsx</button>
+        <button id="sheet-save" class="primary">Save .xlsx</button>
+        <select id="sheet-saveas">
+          <option value="">Save as...</option>
+          <option value="xlsx">Excel workbook (.xlsx)</option>
+          <option value="csv">CSV (.csv)</option>
+          <option value="html">Web page (.html)</option>
+          <option value="pdf">PDF (.pdf)</option>
+        </select>
         <span id="sheet-name" class="hint">Untitled</span>
         <span id="sheet-status" class="hint"></span>
       </div>
@@ -176,6 +186,55 @@
           <div id="sheet-ai-status" class="hint"></div>
         </aside>
       </div>
+    </section>
+
+    <section id="view-slides" class="view wide">
+      <div class="doc-bar">
+        <button id="slides-save" class="primary">Save .pptx</button>
+        <select id="slides-saveas">
+          <option value="">Save as...</option>
+          <option value="pptx">PowerPoint (.pptx)</option>
+          <option value="pdf">PDF (.pdf)</option>
+        </select>
+        <button id="slides-present-btn">Present</button>
+        <span id="slides-name" class="hint">Untitled</span>
+        <span id="slides-status" class="hint"></span>
+      </div>
+      <div class="slides-layout">
+        <div id="slides-thumbs" class="slides-thumbs"></div>
+        <div class="slides-center">
+          <div class="toolbar">
+            <select id="slides-add-layout" title="Layout for the new slide"></select>
+            <button id="slides-add" class="primary">New slide</button>
+            <button id="slides-dup">Duplicate</button>
+            <button id="slides-del">Delete</button>
+            <button id="slides-up" title="Move up">&uarr;</button>
+            <button id="slides-down" title="Move down">&darr;</button>
+            <span class="tb-sep"></span>
+            <button id="slides-add-text">Text</button>
+            <button id="slides-add-rect">Rectangle</button>
+            <button id="slides-add-ellipse">Ellipse</button>
+            <button id="slides-add-image">Image</button>
+            <span class="tb-sep"></span>
+            <button id="slides-undo">Undo</button>
+            <button id="slides-redo">Redo</button>
+          </div>
+          <div id="slides-stage-wrap" class="slides-stage-wrap"><div class="stage-frame"><div id="slides-stage" class="stage"></div></div></div>
+        </div>
+        <aside class="ai-panel slides-side">
+          <h3>AI presentation</h3>
+          <textarea id="slides-ai-topic" rows="3" placeholder="Topic, for example: Benefits of solar energy for small businesses"></textarea>
+          <label>Slides <select id="slides-ai-count"><option>5</option><option selected>8</option><option>10</option><option>12</option></select></label>
+          <label>Design <select id="slides-ai-theme"></select></label>
+          <button id="slides-ai-create" class="primary">Create with AI</button>
+          <button id="slides-autodesign">Auto design all slides</button>
+          <button id="slides-allimages">Create images with AI</button>
+          <hr>
+          <h3>Properties</h3>
+          <div id="slides-props" class="slides-props"></div>
+        </aside>
+      </div>
+      <input id="slides-image-input" type="file" accept="image/*" hidden>
     </section>
 
     <section id="view-settings" class="view">
@@ -206,6 +265,18 @@
           <p class="hint">Your key is stored only on this PC.</p>
         </fieldset>
 
+        <fieldset>
+          <legend>Image creation (AI)</legend>
+          <label><input type="radio" name="imageProvider" value="pollinations"> Free online (Pollinations, no key)</label>
+          <label><input type="radio" name="imageProvider" value="automatic1111"> Free on this PC (Stable Diffusion WebUI)</label>
+          <label><input type="radio" name="imageProvider" value="openai-compatible"> Online service with your own key (OpenAI-compatible)</label>
+          <p class="hint">The free online service shows a small logo, makes pictures up to 768 px and allows about one image every 45 seconds. The description you type is sent to that service, so do not include private information.</p>
+          <label>Stable Diffusion address <input name="sdUrl" type="text"></label>
+          <label>Image API address <input name="imageBaseUrl" type="text" placeholder="https://api.openai.com/v1"></label>
+          <label>Image API key (optional for the free service) <input name="imageKey" type="password" autocomplete="off"></label>
+          <label>Image model <input name="imageModel" type="text"></label>
+        </fieldset>
+
         <button type="submit" class="primary">Save</button>
         <span id="save-result" class="hint"></span>
       </form>
@@ -217,6 +288,22 @@
       <p>Source code and new versions: <a href="https://github.com/mistrioustraveller/nilce-office" target="_blank">github.com/mistrioustraveller/nilce-office</a></p>
     </section>
   </main>
+
+  <div id="slides-present" class="present" hidden></div>
+
+  <div id="aiimage-modal" class="modal" hidden>
+    <div class="modal-card">
+      <h2>Create an image with AI</h2>
+      <label>Describe the picture <textarea id="aiimg-prompt" rows="3" placeholder="A friendly robot reading a book, watercolor style"></textarea></label>
+      <label>Shape <select id="aiimg-shape"><option value="768x768">Square</option><option value="1024x576">Wide</option><option value="576x1024">Tall</option></select></label>
+      <div class="wa-preview"><img id="aiimg-preview" alt="" style="max-width:100%;display:none"><span id="aiimg-status" class="hint">The picture will appear here.</span></div>
+      <div class="modal-actions">
+        <button id="aiimg-generate" class="primary">Create</button>
+        <button id="aiimg-insert" disabled>Insert in document</button>
+        <button id="aiimg-close">Close</button>
+      </div>
+    </div>
+  </div>
 
   <div id="wordart-modal" class="modal" hidden>
     <div class="modal-card">
@@ -258,6 +345,7 @@
   </div>
 
   <script src="dist/docs.bundle.js"></script>
+  <script src="dist/slides.bundle.js"></script>
   <script src="dist/sheets.bundle.js"></script>
   <script src="renderer.js"></script>
 </body>

@@ -150,11 +150,24 @@ ipcMain.handle('files:chooseSavePath', async (e, { suggestedName, filters, folde
 
 // Save As, step 2: write the bytes the renderer produced for the chosen type.
 ipcMain.handle('files:writeFile', async (_e, { file, data }) => {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, Buffer.from(data));
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.from(data));
+  } catch (err) {
+    // EPERM / EACCES on Windows is usually "Controlled folder access" or a read-only folder.
+    return { ok: false, code: err.code || 'ERROR', error: err.message, file };
+  }
   rememberFile(file);
-  return { file, name: path.basename(file) };
+  return { ok: true, file, name: path.basename(file) };
 });
+
+// Opens the Windows Security page where Nilce Office can be allowed through Controlled folder access.
+ipcMain.handle('system:openSecurity', async () => {
+  if (process.platform !== 'win32') return false;
+  try { await shell.openExternal('windowsdefender://ransomwareprotection'); return true; } catch { return false; }
+});
+
+ipcMain.handle('system:openFolder', async (_e, folder) => shell.openPath(folder));
 
 ipcMain.handle('files:chooseFolder', async (e, title) => {
   const win = BrowserWindow.fromWebContents(e.sender);

@@ -27,5 +27,7 @@ contextBridge.exposeInMainWorld('nilce', {
   quickFolders: () => ipcRenderer.invoke('files:quickFolders'),
   printHtml: (a) => ipcRenderer.invoke('export:print', a),
   exportSlidesPng: (h) => ipcRenderer.invoke('export:slidesPng', h),
+  openSecurity: () => ipcRenderer.invoke('system:openSecurity'),
+  openFolder: (f) => ipcRenderer.invoke('system:openFolder', f),
   version: () => ipcRenderer.invoke('app:version')
 });

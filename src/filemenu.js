@@ -36,9 +36,23 @@ const APPS = {
 const extOf = (f) => (f && f.includes('.') ? f.split('.').pop().toLowerCase() : '');
 const folderOfPath = (f) => (f ? f.replace(/[\\/][^\\/]*$/, '') : '');
 
+// A clear message when Windows refuses to let the app write (Controlled folder access, read-only folder...).
+async function explainSaveError(app, res) {
+  const blocked = res.code === 'EPERM' || res.code === 'EACCES';
+  if (!blocked) { alert(`The file could not be saved.\n\n${res.error}`); return; }
+  const open = confirm(
+    'Windows did not allow Nilce Office to save in this folder:\n' + res.file + '\n\n' +
+    'This is usually Windows Security "Controlled folder access", which protects Documents, Pictures and Desktop.\n\n' +
+    'To allow it: Windows Security > Virus & threat protection > Ransomware protection > ' +
+    'Allow an app through Controlled folder access > Add an allowed app > choose Nilce Office.\n\n' +
+    'Press OK to open Windows Security now. You can also save in another folder, such as Downloads.');
+  if (open) await window.nilce.openSecurity();
+}
+
 async function writeAs(app, file, ext) {
   const data = await app.bytes(ext);
   const res = await window.nilce.writeFile({ file, data });
+  if (!res.ok) { await explainSaveError(app, res); throw new Error(res.code === 'EPERM' || res.code === 'EACCES' ? 'Windows blocked saving in that folder.' : res.error); }
   if (ext === app.native) app.setFile(res.file, res.name);
   app.msg(`Saved ${res.name}`);
   return res;

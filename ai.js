@@ -1,49 +1,165 @@
-// Sends a prompt to whichever AI provider is configured in settings.
-async function complete(settings, system, user) {
-  const s = settings;
-  let res, json;
-  if (s.aiProvider === 'ollama') {
+// Text AI. The default mode ("auto") needs no setup: it uses the free model downloaded inside the app,
+// then Ollama if it is running, then a free online service. Errors are written in Spanish for the user.
+const local = require('./localai');
+
+class AiError extends Error {
+  constructor(message, code) { super(message); this.code = code; }
+}
+
+const MSG = {
+  noAi: 'No hay una IA disponible todavía. Descarga la IA gratuita (funciona sin conexión y sin claves) desde Ajustes de IA, o conecta Ollama o una clave en línea.',
+  busy: 'El servicio gratuito en línea está ocupado (solo permite una respuesta cada 45 segundos). Espera un momento y vuelve a intentarlo, o descarga la IA gratuita para usarla sin límites y sin conexión.',
+  offline: 'No se pudo conectar a internet. Comprueba tu conexión, o descarga la IA gratuita para usarla sin conexión.',
+  ollamaDown: 'No se pudo conectar con Ollama. Comprueba que esté instalado y abierto, o usa la IA gratuita incluida en la app.',
+  badKey: 'El servicio en línea rechazó la clave. Revisa la clave y el modelo en Ajustes de IA.'
+};
+
+const isNetworkError = (err) => /fetch failed|ECONN|ENOTFOUND|EAI_AGAIN|network|terminated|socket|aborted|timeout/i.test(String(err && (err.message + ' ' + (err.cause && err.cause.message))));
+
+async function readJson(res) {
+  const text = await res.text();
+  try { return JSON.parse(text); } catch { return { raw: text }; }
+}
+
+async function viaOllama(s, system, user, schema) {
+  let res;
+  try {
     res = await fetch(`${s.ollamaUrl.replace(/\/$/, '')}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: s.ollamaModel,
-        stream: false,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }]
-      })
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(300000),
+      body: JSON.stringify({ model: s.ollamaModel, stream: false, ...(schema ? { format: schema } : {}), messages: [{ role: 'system', content: system }, { role: 'user', content: user }] })
     });
-    json = await res.json();
-    if (!res.ok) throw new Error(json.error || `Ollama error ${res.status}`);
-    return json.message.content.trim();
+  } catch (err) { throw new AiError(MSG.ollamaDown, 'UNAVAILABLE'); }
+  const json = await readJson(res);
+  if (!res.ok) {
+    if (res.status === 404 || /not found/i.test(json.error || '')) {
+      throw new AiError(`Ollama no tiene el modelo "${s.ollamaModel}". Descárgalo con el comando: ollama pull ${s.ollamaModel}. O usa la IA gratuita incluida en la app.`, 'UNAVAILABLE');
+    }
+    throw new AiError(`Ollama devolvió un error: ${json.error || res.status}`, 'FAILED');
   }
-  if (s.aiProvider === 'anthropic') {
+  return json.message.content.trim();
+}
+
+async function viaAnthropic(s, system, user) {
+  let res;
+  try {
     res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': s.apiKey, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({
-        model: s.apiModel,
-        max_tokens: 4096,
-        system,
-        messages: [{ role: 'user', content: user }]
-      })
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': s.apiKey, 'anthropic-version': '2023-06-01' }, signal: AbortSignal.timeout(180000),
+      body: JSON.stringify({ model: s.apiModel, max_tokens: 4096, system, messages: [{ role: 'user', content: user }] })
     });
-    json = await res.json();
-    if (!res.ok) throw new Error(json.error?.message || `API error ${res.status}`);
-    return json.content.map((b) => b.text || '').join('').trim();
+  } catch (err) { throw new AiError(MSG.offline, 'UNAVAILABLE'); }
+  const json = await readJson(res);
+  if (res.status === 401 || res.status === 403) throw new AiError(MSG.badKey, 'FAILED');
+  if (!res.ok) throw new AiError(`El servicio en línea devolvió un error: ${json.error?.message || res.status}`, 'FAILED');
+  return json.content.map((b) => b.text || '').join('').trim();
+}
+
+async function viaOpenAi(s, base, key, model, system, user, extra = {}, timeout = 180000) {
+  let res;
+  try {
+    res = await fetch(`${base.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) }, signal: AbortSignal.timeout(timeout),
+      body: JSON.stringify({ ...(model ? { model } : {}), messages: [{ role: 'system', content: system }, { role: 'user', content: user }], ...extra })
+    });
+  } catch (err) { throw new AiError(MSG.offline, 'UNAVAILABLE'); }
+  const json = await readJson(res);
+  if (res.status === 401 || res.status === 403) throw new AiError(MSG.badKey, 'FAILED');
+  if (res.status === 402 || res.status === 429 || res.status === 503) {
+    const wait = Number(/retry after (\d+)s/i.exec(JSON.stringify(json))?.[1] || res.headers.get('retry-after') || 0);
+    const e = new AiError(MSG.busy, 'BUSY');
+    e.wait = wait;
+    throw e;
   }
-  // OpenAI-compatible
-  res = await fetch(`${(s.apiBaseUrl || 'https://api.openai.com/v1').replace(/\/$/, '')}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.apiKey}` },
-    body: JSON.stringify({
-      model: s.apiModel,
-      messages: [{ role: 'system', content: system }, { role: 'user', content: user }]
-    })
-  });
-  json = await res.json();
-  if (!res.ok) throw new Error(json.error?.message || `API error ${res.status}`);
+  if (!res.ok) throw new AiError(`El servicio en línea devolvió un error: ${json.error?.message || res.status}`, 'FAILED');
   return json.choices[0].message.content.trim();
 }
+
+// Free online service (no key). It allows one answer every ~45 s, so wait and retry once or twice.
+async function viaFreeOnline(s, system, user) {
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await viaOpenAi(s, 'https://text.pollinations.ai', '', '', system, user, {}, 120000);
+    } catch (err) {
+      lastErr = err;
+      if (err.code !== 'BUSY' || attempt === 2) break;
+      await new Promise((r) => setTimeout(r, Math.min(60, Math.max(5, err.wait || 45)) * 1000 + 500));
+    }
+  }
+  throw lastErr;
+}
+
+// ctx = { modelsDir }
+async function complete(settings, ctx, system, user, opts = {}) {
+  const s = settings;
+  const provider = s.aiProvider || 'auto';
+  const model = local.activeModel(ctx.modelsDir, s.localModel);
+  const useLocal = () => local.complete(local.modelPath(ctx.modelsDir, model), system, user, { schema: opts.schema, maxTokens: opts.maxTokens });
+
+  if (provider === 'anthropic') return viaAnthropic(s, system, user);
+  if (provider === 'openai-compatible') return viaOpenAi(s, s.apiBaseUrl || 'https://api.openai.com/v1', s.apiKey, s.apiModel, system, user);
+
+  const attempts = [];
+  if (provider === 'ollama') attempts.push(['ollama', () => viaOllama(s, system, user, opts.schema)]);
+  if (model && provider !== 'online') attempts.push(['local', useLocal]);
+  if (provider === 'auto') attempts.push(['ollama', async () => {
+    const tags = await fetch(`${s.ollamaUrl.replace(/\/$/, '')}/api/tags`, { signal: AbortSignal.timeout(1500) }).then((r) => r.json()).catch(() => null);
+    if (!tags || !(tags.models || []).some((m) => m.name === s.ollamaModel || m.name === `${s.ollamaModel}:latest`)) throw new AiError(MSG.ollamaDown, 'UNAVAILABLE');
+    return viaOllama(s, system, user, opts.schema);
+  }]);
+  attempts.push(['online', () => viaFreeOnline(s, system, user)]);
+
+  let firstError = null;
+  for (const [name, run] of attempts) {
+    try {
+      return await run();
+    } catch (err) {
+      if (!firstError) firstError = err;
+      if (err.code === 'FAILED' && name === 'local') firstError = err;
+      if (name === 'local' && !(err instanceof AiError)) {
+        firstError = new AiError(`La IA local no pudo responder: ${err.message}. Intenta de nuevo o vuelve a descargar el modelo en Ajustes de IA.`, 'FAILED');
+      }
+    }
+  }
+  // Nothing worked. If the user has no local model, point them to the free download.
+  if (!model && (firstError && (firstError.code === 'UNAVAILABLE' || firstError.code === 'BUSY'))) {
+    const e = new AiError(firstError.code === 'BUSY' ? MSG.busy : MSG.noAi, 'NO_AI');
+    throw e;
+  }
+  throw firstError || new AiError(MSG.noAi, 'NO_AI');
+}
+
+// Long texts are processed in pieces so small models keep up and never run out of memory.
+function chunkLines(text, max = 1600) {
+  const chunks = [];
+  let cur = '';
+  for (const line of text.split('\n')) {
+    if (cur && (cur.length + line.length + 1) > max) { chunks.push(cur); cur = ''; }
+    cur = cur ? `${cur}\n${line}` : line;
+  }
+  if (cur) chunks.push(cur);
+  return chunks;
+}
+
+const DECK_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    slides: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          bullets: { type: 'array', items: { type: 'string' } },
+          notes: { type: 'string' },
+          imagePrompt: { type: 'string' }
+        },
+        required: ['title', 'bullets', 'notes', 'imagePrompt']
+      }
+    }
+  },
+  required: ['title', 'slides']
+};
 
 const RULES = 'Reply with only the resulting text, with no explanations, quotes or markdown. Keep the original line breaks.';
 
@@ -58,10 +174,15 @@ const ACTIONS = {
   expand: () => `Expand the text with a little more detail, keeping its meaning, tone and language. ${RULES}`
 };
 
-async function runAction(settings, action, text, options = {}) {
+async function runAction(settings, ctx, action, text, options = {}) {
   const system = ACTIONS[action]?.(options);
-  if (!system) throw new Error(`Unknown action: ${action}`);
-  return complete(settings, system, text);
+  if (!system) throw new AiError(`Acción desconocida: ${action}`, 'FAILED');
+  if (action === 'deck') return complete(settings, ctx, system, text, { schema: DECK_SCHEMA, maxTokens: 3000 });
+  if (['formula', 'explain'].includes(action)) return complete(settings, ctx, system, text, { maxTokens: 600 });
+  const parts = chunkLines(text);
+  const out = [];
+  for (const part of parts) out.push(await complete(settings, ctx, system, part, { maxTokens: 1500 }));
+  return out.join('\n');
 }
 
 // ---- Image generation ----
@@ -116,4 +237,4 @@ async function generateImage(settings, prompt, w = 768, h = 768) {
   return toDataUrl(res, 'image/jpeg');
 }
 
-module.exports = { runAction, generateImage, clampSize };
+module.exports = { runAction, generateImage, clampSize, AiError };

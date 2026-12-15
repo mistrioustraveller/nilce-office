@@ -100,7 +100,7 @@ export function wireSheetsUi() {
     say('Working...');
     const r = await window.nilce.ai(action, text, {});
     aiButtons.forEach((b) => (b.disabled = false));
-    if (!r.ok) { say(`${r.error} Check AI settings.`, true); return null; }
+    if (!r.ok) { say(window.aiFailText(r), true); return null; }
     return r.text;
   }
 

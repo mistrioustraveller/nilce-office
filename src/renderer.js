@@ -6,6 +6,7 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 function showView(name) {
   $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+  document.body.dataset.view = name;
   if (name === 'sheets') openSheets();
   if (name === 'slides') openSlides();
 }
@@ -183,7 +184,7 @@ $$('.ai-btn').forEach((btn) => {
 
     if (!result.ok) {
       status.className = 'hint error';
-      status.textContent = `${result.error} Check AI settings.`;
+      status.textContent = aiFailText(result);
       return;
     }
     // Replace through the editor's own command so Undo works.

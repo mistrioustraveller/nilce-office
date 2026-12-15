@@ -29,5 +29,11 @@ contextBridge.exposeInMainWorld('nilce', {
   exportSlidesPng: (h) => ipcRenderer.invoke('export:slidesPng', h),
   openSecurity: () => ipcRenderer.invoke('system:openSecurity'),
   openFolder: (f) => ipcRenderer.invoke('system:openFolder', f),
+  aiSetupStatus: () => ipcRenderer.invoke('aisetup:status'),
+  aiSetupDownload: (id) => ipcRenderer.invoke('aisetup:download', id),
+  aiSetupCancel: () => ipcRenderer.invoke('aisetup:cancel'),
+  aiSetupRemove: (id) => ipcRenderer.invoke('aisetup:remove', id),
+  aiSetupUse: (id) => ipcRenderer.invoke('aisetup:use', id),
+  onAiProgress: (cb) => ipcRenderer.on('aisetup:progress', (_e, p) => cb(p)),
   version: () => ipcRenderer.invoke('app:version')
 });

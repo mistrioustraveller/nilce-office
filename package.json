@@ -1,7 +1,7 @@
 {
   "name": "nilce-office",
   "productName": "Nilce Office",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Free, open-source AI office suite for Windows: Docs, Slides and Sheets.",
   "main": "main.js",
   "author": "Nilce Office contributors",
@@ -38,9 +38,12 @@
       "main.js",
       "preload.js",
       "ai.js",
+      "localai.js",
       "sign.js",
       "src/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/@node-llama-cpp/{linux-*,mac-*,win-arm64*,win-x64-cuda*,win-x64-vulkan*}/**",
+      "!node_modules/node-llama-cpp/llama/{localBuilds,gpuInfo}/**"
     ],
     "win": {
       "target": [
@@ -67,6 +70,10 @@
         "repo": "nilce-office",
         "releaseType": "release"
       }
+    ],
+    "asarUnpack": [
+      "node_modules/node-llama-cpp/**",
+      "node_modules/@node-llama-cpp/win-x64/**"
     ]
   },
   "dependencies": {
@@ -76,6 +83,7 @@
     "html-to-docx": "^2.0.0",
     "mammoth": "^1.13.1",
     "node-forge": "^1.4.5",
+    "node-llama-cpp": "^3.22.4",
     "pdf-lib": "^1.17.1"
   },
   "bugs": {

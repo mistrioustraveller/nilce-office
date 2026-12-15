@@ -61,3 +61,9 @@ npm run dist     # build the Windows installer into dist/
 ## License
 
 [MIT](LICENSE)
+
+
+## What is new in 0.8.0
+- **Free AI that works out of the box**: Settings has a one-click download of a free local model (Qwen 2.5, Apache-2.0) that runs offline; Ollama and free online services remain as fallbacks. Errors are shown in Spanish.
+- **Right-click menus**: pictures (size, align, alt text, replace, flip, border, delete), tables (rows/columns), text (cut/copy/paste, formatting, AI) and slide elements.
+- **Redesigned interface**: top app bar with colored app tabs, icon toolbars, Home screen with recent files, status bar with zoom, light/dark theme.

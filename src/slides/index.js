@@ -148,7 +148,7 @@ function wireProps(e) {
   on('#p-ai-rewrite', 'click', async () => {
     status('Improving text...');
     const r = await window.nilce.ai('rewrite', e.text, { style: 'professional' });
-    if (!r.ok) return status(`${r.error} Check AI settings.`, true);
+    if (!r.ok) return status(window.aiFailText(r), true);
     mutate(() => { e.text = r.text; });
     status('Text improved. Use Undo to revert.');
   });
@@ -206,6 +206,54 @@ function wireStage() {
     const e = slide().elements.find((x) => x.id === node.dataset.id);
     if (selId !== e.id) { selId = e.id; render(); }
     startDrag(ev, e, ev.target.classList.contains('handle') ? 'resize' : 'move');
+  });
+  stage.addEventListener('contextmenu', (ev) => {
+    ev.preventDefault();
+    const node = ev.target.closest('.el');
+    if (node && selId !== node.dataset.id) { selId = node.dataset.id; render(); }
+    const e = node ? sel() : null;
+    const list = slide().elements;
+    const items = [];
+    const run = (fn) => () => mutate(fn);
+    if (e) {
+      if (e.type === 'text') {
+        items.push({ label: 'Edit text', icon: 'text', run: () => { const n = document.querySelector(`.el[data-id="${e.id}"]`); if (n) n.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); } });
+        items.push({ label: 'Improve text with AI', icon: 'sparkle', run: () => { const b = $('#p-ai-rewrite'); if (b) b.click(); } });
+        items.push({ label: e.bold ? 'Remove bold' : 'Bold', icon: 'bold', run: run(() => { e.bold = !e.bold; }) });
+        items.push({ label: e.italic ? 'Remove italic' : 'Italic', icon: 'italic', run: run(() => { e.italic = !e.italic; }) });
+        items.push({ label: 'Bigger text', icon: 'plus', run: run(() => { e.size = Math.min(200, Math.round(e.size * 1.15)); }) });
+        items.push({ label: 'Smaller text', icon: 'down', run: run(() => { e.size = Math.max(8, Math.round(e.size / 1.15)); }) });
+        ['left', 'center', 'right'].forEach((a) => items.push({ label: `Align ${a}`, icon: `align${a}`, run: run(() => { e.align = a; }) }));
+      }
+      if (e.type === 'image') {
+        items.push({ label: 'Replace picture...', icon: 'image', run: () => pickImage((src) => mutate(() => { e.src = src; })) });
+        items.push({ label: 'Create picture with AI...', icon: 'sparkle', run: () => generateImageFor(e) });
+        items.push({ label: 'Fill the whole slide', icon: 'crop', run: run(() => { e.x = 0; e.y = 0; e.w = W; e.h = H; }) });
+        items.push({ label: 'Make 50% smaller', icon: 'down', run: run(() => { e.w = Math.round(e.w / 2); e.h = Math.round(e.h / 2); }) });
+        items.push({ label: 'Make 25% bigger', icon: 'plus', run: run(() => { e.w = Math.min(W, Math.round(e.w * 1.25)); e.h = Math.min(H, Math.round(e.h * 1.25)); }) });
+      }
+      if (e.type === 'shape') {
+        items.push({ label: e.shape === 'ellipse' ? 'Make rectangle' : 'Make ellipse', icon: 'rect', run: run(() => { e.shape = e.shape === 'ellipse' ? 'rect' : 'ellipse'; }) });
+      }
+      items.push('sep');
+      items.push({ label: 'Center horizontally', icon: 'aligncenter', run: run(() => { e.x = Math.round((W - e.w) / 2); }) });
+      items.push({ label: 'Center vertically', icon: 'aligncenter', run: run(() => { e.y = Math.round((H - e.h) / 2); }) });
+      items.push({ label: 'Duplicate', icon: 'copy', run: run(() => { const c = JSON.parse(JSON.stringify(e)); c.id = uid(); c.x = Math.min(W - 20, e.x + 24); c.y = Math.min(H - 20, e.y + 24); list.push(c); selId = c.id; }) });
+      items.push({ label: 'Bring forward', icon: 'up', run: run(() => { list.push(list.splice(list.indexOf(e), 1)[0]); }) });
+      items.push({ label: 'Send back', icon: 'down', run: run(() => { list.unshift(list.splice(list.indexOf(e), 1)[0]); }) });
+      items.push('sep');
+      items.push({ label: 'Delete', icon: 'trash', danger: true, run: run(() => { slide().elements = list.filter((x) => x.id !== e.id); selId = null; }) });
+    } else {
+      items.push({ label: 'New text box', icon: 'text', run: () => $('#slides-add-text').click() });
+      items.push({ label: 'New rectangle', icon: 'rect', run: () => $('#slides-add-rect').click() });
+      items.push({ label: 'New ellipse', icon: 'ellipse', run: () => $('#slides-add-ellipse').click() });
+      items.push({ label: 'New picture...', icon: 'image', run: () => $('#slides-add-image').click() });
+      items.push('sep');
+      items.push({ label: 'Auto-design this slide', icon: 'sparkle', run: () => $('#slides-autodesign').click() });
+      items.push({ label: 'New slide', icon: 'plus', run: () => $('#slides-add').click() });
+      items.push({ label: 'Duplicate slide', icon: 'copy', run: () => $('#slides-dup').click() });
+    }
+    window.showCtx(ev.clientX, ev.clientY, items);
   });
   stage.addEventListener('dblclick', (ev) => {
     const node = ev.target.closest('.el-text');
@@ -351,7 +399,7 @@ export function wireSlidesUi() {
     status('The AI is writing your presentation...');
     const r = await window.nilce.ai('deck', topic, { count: Number($('#slides-ai-count').value) });
     btn.disabled = false;
-    if (!r.ok) return status(`${r.error} Check AI settings.`, true);
+    if (!r.ok) return status(window.aiFailText(r), true);
     try {
       const outline = parseDeckJson(r.text);
       snapshot();
@@ -361,7 +409,7 @@ export function wireSlidesUi() {
       $('#slides-name').textContent = docName;
       render();
       status(`Created ${deck.slides.length} slides. Edit anything, or change the theme and layouts.`);
-    } catch (err) { status(`${err.message} Try again, or use a larger model in AI settings.`, true); }
+    } catch (err) { status(`${err.message} Inténtalo de nuevo o usa el modelo de calidad en Ajustes.`, true); }
   });
 
   $('#slides-ai-theme').innerHTML = THEMES.map((t) => `<option value="${t.id}">${t.name}</option>`).join('');

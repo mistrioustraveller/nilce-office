@@ -3,13 +3,15 @@ const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const mammoth = require('mammoth');
 const HTMLToDOCX = require('html-to-docx');
 const { runAction, generateImage } = require('./ai');
+const localAi = require('./localai');
 const os = require('os');
 const sign = require('./sign');
 const path = require('path');
 const fs = require('fs');
 
 const DEFAULT_SETTINGS = {
-  aiProvider: 'ollama',            // 'ollama' (free, runs locally) | 'openai-compatible' | 'anthropic'
+  aiProvider: 'auto',              // 'auto' (free, no setup) | 'ollama' | 'openai-compatible' | 'anthropic'
+  localModel: '',
   ollamaUrl: 'http://localhost:11434',
   ollamaModel: 'llama3.2',
   apiBaseUrl: '',
@@ -349,13 +351,36 @@ ipcMain.handle('ai:image', async (_e, { prompt, w, h }) => {
   }
 });
 
+const modelsDir = () => path.join(app.getPath('userData'), 'models');
+
 ipcMain.handle('ai:run', async (_e, { action, text, options }) => {
   try {
-    return { ok: true, text: await runAction(readSettings(), action, text, options) };
+    return { ok: true, text: await runAction(readSettings(), { modelsDir: modelsDir() }, action, text, options) };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err), code: err.code || 'FAILED' };
+  }
+});
+
+// ---- Free AI inside the app: status, guided download with progress, remove ----
+ipcMain.handle('aisetup:status', () => {
+  const models = localAi.listModels(modelsDir());
+  const active = localAi.activeModel(modelsDir(), readSettings().localModel);
+  return { models, active: active ? active.id : null };
+});
+
+ipcMain.handle('aisetup:download', async (e, id) => {
+  try {
+    await localAi.download(modelsDir(), id, (p) => e.sender.send('aisetup:progress', p));
+    writeSettings({ aiProvider: readSettings().aiProvider === 'ollama' ? 'auto' : readSettings().aiProvider, localModel: id });
+    return { ok: true };
   } catch (err) {
     return { ok: false, error: String(err.message || err) };
   }
 });
+
+ipcMain.handle('aisetup:cancel', () => { localAi.cancelDownload(); return true; });
+ipcMain.handle('aisetup:remove', (_e, id) => { localAi.removeModel(modelsDir(), id); return true; });
+ipcMain.handle('aisetup:use', (_e, id) => { writeSettings({ localModel: id }); return true; });
 
 ipcMain.handle('app:version', () => app.getVersion());
 
@@ -365,6 +390,8 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+app.on('before-quit', () => { try { localAi.unload(); } catch { /* ignore */ } });
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

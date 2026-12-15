@@ -14,6 +14,16 @@ Get the latest `Nilce-Office-Setup-x.y.z.exe` from the [Releases page](https://g
 
 > Windows may show a SmartScreen warning because the installer is not code-signed yet. Click **More info**, then **Run anyway**.
 
+## File menu
+
+The **File** button works like the Office File tab: New, Open (with recent files), Save, **Save As** (pick the folder, the file name and the file type), Export (PDF, other file types, slide pictures), Print and Share. Shortcuts: Ctrl+S, Ctrl+Shift+S, Ctrl+O, Ctrl+N, Ctrl+P.
+
+| App | Save as |
+| --- | --- |
+| Docs | .docx, .pdf, .odt, .rtf, .html, .txt, .md |
+| Sheets | .xlsx, .csv, .tsv, .html, .pdf |
+| Slides | .pptx, .pdf, PNG pictures |
+
 ## AI images
 
 Images are created from a text description in Slides (picture boxes) and in Docs (**AI image** button). By default Nilce uses the free [Pollinations](https://pollinations.ai) service: no key, pictures up to 768 px with a small logo, about one image every 45 seconds, and the description you type is sent to that service. For fully offline use, run [Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) with `--api` and select it in **AI settings**.

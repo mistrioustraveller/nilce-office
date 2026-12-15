@@ -232,7 +232,6 @@ function wireStage() {
     if (ev.key === 'Delete' && selId) { mutate(() => { slide().elements = slide().elements.filter((x) => x.id !== selId); selId = null; }); }
     else if (ev.ctrlKey && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); }
     else if (ev.ctrlKey && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
-    else if (ev.ctrlKey && ev.key.toLowerCase() === 's') { ev.preventDefault(); $('#slides-save').click(); }
   });
 }
 
@@ -273,6 +272,22 @@ export function slidesPdfHtml() {
   return `<style>${css}</style>${pages}`;
 }
 
+export function slidesGetFile() { return currentFile; }
+export function slidesSetFile(file, name) { currentFile = file; docName = name; $('#slides-name').textContent = name; }
+export function slidesMessage(msg, isError) { status(msg, isError); }
+
+export async function slidesBytes(ext) {
+  if (ext === 'pptx') return deckToPptx(deck, docName);
+  if (ext === 'pdf') return window.nilce.exportSlidesPdf(slidesPdfHtml());
+  throw new Error(`Unknown format ${ext}`);
+}
+
+// One standalone HTML page per slide, for PNG export.
+export function slidePageHtmls() {
+  const css = `<style>*{box-sizing:border-box}.pg{position:relative;overflow:hidden;width:${W}px;height:${H}px}.slide-bg{position:absolute;inset:0}.el{position:absolute;overflow:hidden}.el-text .txt{display:flex;flex-direction:column;height:100%;line-height:1.2}.bl{position:relative;padding-left:1.1em}.bl::before{content:"\\2022";position:absolute;left:0}.el img{width:100%;height:100%;object-fit:cover}.img-empty{display:none}</style>`;
+  return deck.slides.map((s) => `${css}<div class="pg">${slideHtml(s, false)}</div>`);
+}
+
 export async function slidesPptxBytes() { return deckToPptx(deck, docName); }
 export function slidesBaseName() { return docName.replace(/\.pptx$/i, ''); }
 
@@ -300,25 +315,6 @@ export function initSlides() {
 }
 
 export function wireSlidesUi() {
-  const fmtBtn = $('#slides-saveas');
-  $('#slides-save').addEventListener('click', async () => {
-    try {
-      const data = await deckToPptx(deck, docName);
-      const res = await window.nilce.saveBinary({ data, file: currentFile, ext: 'pptx', label: 'PowerPoint presentation' });
-      if (res) { currentFile = res.file; docName = res.name; $('#slides-name').textContent = res.name; status('Saved.'); }
-    } catch (err) { status(`Could not save: ${err.message}`, true); }
-  });
-  fmtBtn.addEventListener('change', async (ev) => {
-    const f = ev.target.value; ev.target.value = '';
-    if (!f) return;
-    try {
-      status('Converting...');
-      const base = slidesBaseName();
-      const data = f === 'pdf' ? await window.nilce.exportSlidesPdf(slidesPdfHtml()) : await deckToPptx(deck, docName);
-      const res = await window.nilce.saveBinary({ data, file: `${base}.${f}`, ext: f, label: f === 'pdf' ? 'PDF' : 'PowerPoint presentation', forceDialog: true });
-      status(res ? `Saved as ${res.name}` : '');
-    } catch (err) { status(`Could not save: ${err.message}`, true); }
-  });
   $('#slides-present-btn').addEventListener('click', present);
   $('#slides-undo').addEventListener('click', undo);
   $('#slides-redo').addEventListener('click', redo);

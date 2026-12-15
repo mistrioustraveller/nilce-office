@@ -21,6 +21,8 @@ const DEFAULT_SETTINGS = {
   imageKey: '',
   imageModel: '',
   sdUrl: 'http://127.0.0.1:7860',
+  recentFiles: [],
+  lastFolder: '',
   signerName: '',
   signerEmail: ''
 };
@@ -42,6 +44,19 @@ function writeSettings(next) {
   fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
   fs.writeFileSync(settingsPath(), JSON.stringify(merged, null, 2));
   return merged;
+}
+
+// ---- File locations and recent files ----
+function startFolder() {
+  const s = readSettings();
+  if (s.lastFolder && fs.existsSync(s.lastFolder)) return s.lastFolder;
+  return app.getPath('documents');
+}
+
+function rememberFile(file) {
+  const s = readSettings();
+  const recent = [file, ...(s.recentFiles || []).filter((f) => f !== file)].slice(0, 12);
+  writeSettings({ recentFiles: recent, lastFolder: path.dirname(file) });
 }
 
 function createWindow() {
@@ -84,12 +99,22 @@ async function loadDocFile(file) {
   return { file, name: path.basename(file), html };
 }
 
+async function openFilePath(file) {
+  const ext = path.extname(file).toLowerCase().slice(1);
+  rememberFile(file);
+  const base = { file, name: path.basename(file) };
+  if (ext === 'pptx') return { kind: 'slides', ...base, data: new Uint8Array(fs.readFileSync(file)) };
+  if (ext === 'xlsx') return { kind: 'sheets', ...base, data: new Uint8Array(fs.readFileSync(file)) };
+  return { kind: 'docs', ...(await loadDocFile(file)) };
+}
+
 // One Open dialog for the whole suite: the renderer routes the file by its extension.
 ipcMain.handle('suite:open', async (e) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const r = await dialog.showOpenDialog(win, {
+    defaultPath: startFolder(),
     filters: [
-      { name: 'Office files', extensions: ['docx', 'xlsx', 'pptx', 'html', 'txt'] },
+      { name: 'All Office files', extensions: ['docx', 'xlsx', 'pptx', 'html', 'txt'] },
       { name: 'Documents', extensions: ['docx', 'html', 'txt'] },
       { name: 'Spreadsheets', extensions: ['xlsx'] },
       { name: 'Presentations', extensions: ['pptx'] }
@@ -97,12 +122,57 @@ ipcMain.handle('suite:open', async (e) => {
     properties: ['openFile']
   });
   if (r.canceled) return null;
-  const file = r.filePaths[0];
-  const ext = path.extname(file).toLowerCase().slice(1);
-  if (ext === 'pptx') return { kind: 'slides', file, name: path.basename(file), data: new Uint8Array(fs.readFileSync(file)) };
-  if (ext === 'xlsx') return { kind: 'sheets', file, name: path.basename(file), data: new Uint8Array(fs.readFileSync(file)) };
-  return { kind: 'docs', ...(await loadDocFile(file)) };
+  return openFilePath(r.filePaths[0]);
 });
+
+ipcMain.handle('suite:openPath', async (_e, file) => {
+  if (!fs.existsSync(file)) {
+    const s = readSettings();
+    writeSettings({ recentFiles: (s.recentFiles || []).filter((f) => f !== file) });
+    return { error: 'That file no longer exists.' };
+  }
+  return openFilePath(file);
+});
+
+ipcMain.handle('files:recent', () => (readSettings().recentFiles || []).filter((f) => fs.existsSync(f)).map((f) => ({ file: f, name: path.basename(f), folder: path.dirname(f) })));
+
+// Save As, step 1: the native dialog (folder, file name and file type), like Office.
+ipcMain.handle('files:chooseSavePath', async (e, { suggestedName, filters, folder }) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showSaveDialog(win, {
+    title: 'Save As',
+    defaultPath: path.join(folder && fs.existsSync(folder) ? folder : startFolder(), suggestedName),
+    filters
+  });
+  if (r.canceled || !r.filePath) return null;
+  return { file: r.filePath, ext: path.extname(r.filePath).toLowerCase().slice(1) };
+});
+
+// Save As, step 2: write the bytes the renderer produced for the chosen type.
+ipcMain.handle('files:writeFile', async (_e, { file, data }) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, Buffer.from(data));
+  rememberFile(file);
+  return { file, name: path.basename(file) };
+});
+
+ipcMain.handle('files:chooseFolder', async (e, title) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(win, { title, defaultPath: startFolder(), properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled ? null : r.filePaths[0];
+});
+
+ipcMain.handle('files:writeMany', async (_e, { folder, files }) => {
+  fs.mkdirSync(folder, { recursive: true });
+  for (const f of files) fs.writeFileSync(path.join(folder, f.name), Buffer.from(f.data));
+  writeSettings({ lastFolder: folder });
+  return { folder, count: files.length };
+});
+
+ipcMain.handle('files:reveal', (_e, file) => { shell.showItemInFolder(file); });
+ipcMain.handle('files:quickFolders', () => ({
+  documents: app.getPath('documents'), desktop: app.getPath('desktop'), downloads: app.getPath('downloads'), last: startFolder()
+}));
 
 ipcMain.handle('docs:save', async (e, { html, file }) => {
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -192,6 +262,26 @@ async function buildShare({ app: appKind, html, xlsx, bytes: given, baseName, mo
 }
 
 // Conversions used by Save As (the renderer asks, the main process converts).
+ipcMain.handle('export:print', async (_e, { html, slides }) => {
+  const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+  const css = slides ? '' : '<style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.5}p{margin:0 0 8pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}img{max-width:100%}</style>';
+  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<!DOCTYPE html><html><head><meta charset="utf-8">${css}</head><body>${html}</body></html>`));
+  return new Promise((resolve) => win.webContents.print({ silent: false, printBackground: true }, (ok, reason) => { win.destroy(); resolve({ ok, reason }); }));
+});
+
+ipcMain.handle('export:slidesPng', async (_e, htmls) => {
+  const out = [];
+  for (const html of htmls) {
+    const win = new BrowserWindow({ show: false, width: 960, height: 540, useContentSize: true, webPreferences: { sandbox: true, javascript: false, offscreen: false } });
+    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;overflow:hidden">${html}</body></html>`));
+    await new Promise((r) => setTimeout(r, 150));
+    const img = await win.webContents.capturePage();
+    out.push(new Uint8Array(img.toPNG()));
+    win.destroy();
+  }
+  return out;
+});
+
 ipcMain.handle('export:docx', async (_e, html) => new Uint8Array(await docToDocx(html)));
 ipcMain.handle('export:slidesPdf', async (_e, html) => new Uint8Array(await htmlToPdf(html, { slides: true })));
 ipcMain.handle('export:pdf', async (_e, html) => new Uint8Array(await htmlToPdf(html)));

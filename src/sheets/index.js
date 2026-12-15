@@ -43,6 +43,31 @@ function activeRange() {
   return sheet.getActiveRange() || sheet.getRange('A1');
 }
 
+export function sheetGetFile() { return currentFile; }
+export function sheetSetFile(file, name) { currentFile = file; setName(name); }
+export function sheetMessage(msg, isError) { setStatus(msg, isError); }
+
+// Produces the file contents for any format Nilce Sheets can save.
+export async function sheetBytes(ext) {
+  const wb = univerAPI.getActiveWorkbook();
+  const snapshot = wb.save();
+  const sheetId = wb.getActiveSheet().getSheetId();
+  const enc = (t) => new TextEncoder().encode(t);
+  if (ext === 'xlsx') return new Uint8Array(await univerToXlsx(snapshot));
+  if (ext === 'csv') return enc(univerToCsv(snapshot, sheetId));
+  if (ext === 'tsv' || ext === 'txt') return enc(univerToCsv(snapshot, sheetId, '\t'));
+  const t = univerToHtmlTable(snapshot, sheetId);
+  if (ext === 'html') {
+    return enc(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${sheetBaseName()}</title><style>body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}th{background:#f0f0f7}</style></head><body>${t.html}</body></html>`);
+  }
+  if (ext === 'pdf') return window.nilce.exportPdf(t.html);
+  throw new Error(`Unknown format ${ext}`);
+}
+
+export function sheetPrintHtml() {
+  return univerToHtmlTable(univerAPI.getActiveWorkbook().save(), univerAPI.getActiveWorkbook().getActiveSheet().getSheetId()).html;
+}
+
 export function newSheet() {
   replaceWorkbook(emptyWorkbook());
   currentFile = null; setName('Untitled'); setStatus('');
@@ -66,41 +91,6 @@ export function sheetBaseName() {
 }
 
 export function wireSheetsUi() {
-  document.getElementById('sheet-saveas').addEventListener('change', async (ev) => {
-    const fmt = ev.target.value;
-    ev.target.value = '';
-    if (!fmt) return;
-    try {
-      const wb = univerAPI.getActiveWorkbook();
-      const snapshot = wb.save();
-      const sheetId = wb.getActiveSheet().getSheetId();
-      const base = sheetBaseName();
-      const enc = (t) => new TextEncoder().encode(t);
-      let data; let label;
-      if (fmt === 'xlsx') { data = new Uint8Array(await univerToXlsx(snapshot)); label = 'Excel workbook'; }
-      else if (fmt === 'csv') { data = enc(univerToCsv(snapshot, sheetId)); label = 'CSV (comma separated)'; }
-      else if (fmt === 'html') {
-        const t = univerToHtmlTable(snapshot, sheetId);
-        data = enc(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${base}</title><style>body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}th{background:#f0f0f7}</style></head><body>${t.html}</body></html>`);
-        label = 'Web page';
-      } else {
-        data = await window.nilce.exportPdf(univerToHtmlTable(snapshot, sheetId).html);
-        label = 'PDF';
-      }
-      const res = await window.nilce.saveBinary({ data, file: `${base}.${fmt}`, ext: fmt, label, forceDialog: true });
-      setStatus(res ? `Saved as ${res.name}` : '');
-    } catch (e) { setStatus(`Could not save: ${e.message}`, true); }
-  });
-
-  document.getElementById('sheet-save').addEventListener('click', async () => {
-    try {
-      const snapshot = univerAPI.getActiveWorkbook().save();
-      const buf = await univerToXlsx(snapshot);
-      const res = await window.nilce.saveBinary({ data: new Uint8Array(buf), file: currentFile, ext: 'xlsx', label: 'Excel workbook' });
-      if (res) { currentFile = res.file; setName(res.name); setStatus('Saved.'); }
-    } catch (e) { setStatus(`Could not save: ${e.message}`, true); }
-  });
-
   const aiButtons = Array.from(document.querySelectorAll('[data-sheet-ai]'));
   const aiStatus = document.getElementById('sheet-ai-status');
   const say = (m, err) => { aiStatus.textContent = m; aiStatus.className = err ? 'hint error' : 'hint'; };

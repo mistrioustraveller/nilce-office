@@ -133,17 +133,7 @@ $('#fmt-block').addEventListener('change', (e) => {
   document.execCommand('formatBlock', false, e.target.value);
 });
 
-$('#doc-save').addEventListener('click', async () => {
-  const res = await window.nilce.saveDoc({ html: editor.innerHTML, file: currentFile });
-  if (res) { currentFile = res.file; $('#doc-name').textContent = res.name; setStatus('Saved.'); }
-});
-
 // Save As: every format goes through one place.
-const FORMATS = {
-  docx: { label: 'Word document' }, pdf: { label: 'PDF' }, html: { label: 'Web page' },
-  txt: { label: 'Plain text' }, md: { label: 'Markdown' }, rtf: { label: 'Rich Text' }
-};
-
 async function formatBytes(fmt) {
   const html = editor.innerHTML;
   const enc = (t) => new TextEncoder().encode(t);
@@ -154,31 +144,12 @@ async function formatBytes(fmt) {
     case 'txt': return enc(NilceDocsTools.toText(editor));
     case 'md': return enc(NilceDocsTools.toMarkdown(html));
     case 'rtf': return enc(NilceDocsTools.toRtf(editor));
+    case 'odt': return NilceDocsTools.toOdt(html);
     default: throw new Error(`Unknown format ${fmt}`);
   }
 }
 
-$('#doc-saveas').addEventListener('change', async (e) => {
-  const fmt = e.target.value;
-  e.target.value = '';
-  if (!fmt) return;
-  try {
-    setStatus('Converting...');
-    const data = await formatBytes(fmt);
-    const res = await window.nilce.saveBinary({ data, file: `${baseNameFor('docs')}.${fmt}`, ext: fmt, label: FORMATS[fmt].label, forceDialog: true });
-    setStatus(res ? `Saved as ${res.name}` : '');
-    if (res && fmt === 'docx') { currentFile = res.file; $('#doc-name').textContent = res.name; }
-  } catch (err) { setStatus(`Could not save: ${err.message}`); }
-});
 
-$('#doc-print').addEventListener('click', () => window.print());
-
-document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && $('#view-docs').classList.contains('active')) {
-    e.preventDefault();
-    $('#doc-save').click();
-  }
-});
 
 // AI actions: work on the selection, or on the whole document.
 const escapeHtml = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

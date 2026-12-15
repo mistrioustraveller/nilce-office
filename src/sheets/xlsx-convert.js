@@ -149,10 +149,10 @@ function grid(snapshot, sheetId) {
   return { name: sheet.name, rows };
 }
 
-export function univerToCsv(snapshot, sheetId) {
+export function univerToCsv(snapshot, sheetId, delimiter = ',') {
   const { rows } = grid(snapshot, sheetId);
-  const q = (v) => { const s = String(v); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  return '\uFEFF' + rows.map((r) => r.map(q).join(',')).join('\r\n') + '\r\n';
+  const q = (v) => { const s = String(v); return s.includes(delimiter) || /["\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return '\uFEFF' + rows.map((r) => r.map(q).join(delimiter)).join('\r\n') + '\r\n';
 }
 
 export function univerToHtmlTable(snapshot, sheetId) {

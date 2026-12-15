@@ -17,5 +17,15 @@ contextBridge.exposeInMainWorld('nilce', {
   exportPdf: (html) => ipcRenderer.invoke('export:pdf', html),
   exportSlidesPdf: (html) => ipcRenderer.invoke('export:slidesPdf', html),
   aiImage: (prompt, w, h) => ipcRenderer.invoke('ai:image', { prompt, w, h }),
+  openPath: (file) => ipcRenderer.invoke('suite:openPath', file),
+  recentFiles: () => ipcRenderer.invoke('files:recent'),
+  chooseSavePath: (a) => ipcRenderer.invoke('files:chooseSavePath', a),
+  writeFile: (a) => ipcRenderer.invoke('files:writeFile', a),
+  chooseFolder: (t) => ipcRenderer.invoke('files:chooseFolder', t),
+  writeMany: (a) => ipcRenderer.invoke('files:writeMany', a),
+  revealFile: (f) => ipcRenderer.invoke('files:reveal', f),
+  quickFolders: () => ipcRenderer.invoke('files:quickFolders'),
+  printHtml: (a) => ipcRenderer.invoke('export:print', a),
+  exportSlidesPng: (h) => ipcRenderer.invoke('export:slidesPng', h),
   version: () => ipcRenderer.invoke('app:version')
 });

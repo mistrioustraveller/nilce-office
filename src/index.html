@@ -23,7 +23,8 @@
 
   <main>
     <div class="suite-bar">
-      <button id="suite-open" class="primary">Open file...</button>
+      <button id="suite-file" class="primary">File</button>
+      <button id="suite-open">Open...</button>
       <button id="suite-new-doc">New document</button>
       <button id="suite-new-sheet">New spreadsheet</button>
       <button id="suite-new-slides">New presentation</button>
@@ -58,17 +59,8 @@
 
     <section id="view-docs" class="view wide">
       <div class="doc-bar">
-        <button id="doc-save" class="primary">Save</button>
-        <select id="doc-saveas" title="Save as another format">
-          <option value="">Save as...</option>
-          <option value="docx">Word document (.docx)</option>
-          <option value="pdf">PDF (.pdf)</option>
-          <option value="html">Web page (.html)</option>
-          <option value="txt">Plain text (.txt)</option>
-          <option value="md">Markdown (.md)</option>
-          <option value="rtf">Rich Text (.rtf)</option>
-        </select>
-        <button id="doc-print">Print</button>
+        <button class="fs-save primary">Save</button>
+        <button class="fs-saveas">Save as...</button>
         <span id="doc-name" class="hint">Untitled</span>
         <span id="doc-status" class="hint"></span>
         <span class="spacer"></span>
@@ -164,14 +156,8 @@
 
     <section id="view-sheets" class="view wide">
       <div class="doc-bar">
-        <button id="sheet-save" class="primary">Save .xlsx</button>
-        <select id="sheet-saveas">
-          <option value="">Save as...</option>
-          <option value="xlsx">Excel workbook (.xlsx)</option>
-          <option value="csv">CSV (.csv)</option>
-          <option value="html">Web page (.html)</option>
-          <option value="pdf">PDF (.pdf)</option>
-        </select>
+        <button class="fs-save primary">Save</button>
+        <button class="fs-saveas">Save as...</button>
         <span id="sheet-name" class="hint">Untitled</span>
         <span id="sheet-status" class="hint"></span>
       </div>
@@ -190,12 +176,8 @@
 
     <section id="view-slides" class="view wide">
       <div class="doc-bar">
-        <button id="slides-save" class="primary">Save .pptx</button>
-        <select id="slides-saveas">
-          <option value="">Save as...</option>
-          <option value="pptx">PowerPoint (.pptx)</option>
-          <option value="pdf">PDF (.pdf)</option>
-        </select>
+        <button class="fs-save primary">Save</button>
+        <button class="fs-saveas">Save as...</button>
         <button id="slides-present-btn">Present</button>
         <span id="slides-name" class="hint">Untitled</span>
         <span id="slides-status" class="hint"></span>
@@ -289,6 +271,22 @@
     </section>
   </main>
 
+  <div id="backstage" class="backstage" hidden>
+    <nav class="bs-nav">
+      <button class="bs-back" id="bs-back">&larr; Back</button>
+      <button data-bs="new">New</button>
+      <button data-bs="open">Open</button>
+      <button data-bs="save">Save</button>
+      <button data-bs="saveas">Save As</button>
+      <button data-bs="export">Export</button>
+      <button data-bs="print">Print</button>
+      <button data-bs="share">Share</button>
+      <span class="bs-spacer"></span>
+      <button data-bs="options">Options</button>
+    </nav>
+    <section id="bs-pane" class="bs-pane"></section>
+  </div>
+
   <div id="slides-present" class="present" hidden></div>
 
   <div id="aiimage-modal" class="modal" hidden>
@@ -348,5 +346,6 @@
   <script src="dist/slides.bundle.js"></script>
   <script src="dist/sheets.bundle.js"></script>
   <script src="renderer.js"></script>
+  <script src="filemenu.js"></script>
 </body>
 </html>

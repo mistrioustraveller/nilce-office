@@ -1,0 +1,45 @@
+# Nilce Office
+
+A free, open-source office suite for Windows with AI built in.
+
+| App | What the AI does | Status |
+| --- | --- | --- |
+| **Nilce Docs** (Word-style) | Grammar and spelling fixes, rewriting in different styles, translation, e-signatures, send by email | Next |
+| **Nilce Slides** (PowerPoint-style) | AI layouts and design, image creation for slides | Planned |
+| **Nilce Sheets** (Excel-style) | Writes, explains and checks formulas and calculations | Planned |
+
+## Download
+
+Get the latest `Nilce-Office-Setup-x.y.z.exe` from the [Releases page](https://github.com/mistrioustraveller/nilce-office/releases) and run it.
+
+> Windows may show a SmartScreen warning because the installer is not code-signed yet. Click **More info**, then **Run anyway**.
+
+## Free AI
+
+Nilce never requires a paid service. By default it uses [Ollama](https://ollama.com/download), which runs AI models for free on your own PC:
+
+```
+ollama pull llama3.2
+```
+
+If you prefer, you can enter your own key for an online service (any OpenAI-compatible API, or Anthropic Claude) under **AI settings**. Keys are stored only on your PC.
+
+## Develop
+
+Requires Node.js 22.
+
+```
+npm install
+npm start        # run the app
+npm run dist     # build the Windows installer into dist/
+```
+
+## Release a new version
+
+1. Update `version` in `package.json`.
+2. Push a tag such as `v0.2.0`.
+3. GitHub Actions builds the installer and publishes it on the Releases page.
+
+## License
+
+[MIT](LICENSE)

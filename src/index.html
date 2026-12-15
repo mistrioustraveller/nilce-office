@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:* https:">
+  <title>Nilce Office</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">N</span> Nilce Office</div>
+    <nav>
+      <button class="nav-item active" data-view="home">Home</button>
+      <button class="nav-item" data-view="settings">AI settings</button>
+      <button class="nav-item" data-view="about">About</button>
+    </nav>
+    <div class="version" id="version"></div>
+  </aside>
+
+  <main>
+    <section id="view-home" class="view active">
+      <h1>Welcome to Nilce Office</h1>
+      <p class="lead">A free, open-source office suite with AI built in.</p>
+      <div class="tiles">
+        <article class="tile docs">
+          <div class="tile-icon">W</div>
+          <h2>Nilce Docs</h2>
+          <p>Write documents with AI grammar fixes, rewriting styles, translation, e-signatures and email.</p>
+          <span class="badge">Coming in the next update</span>
+        </article>
+        <article class="tile slides">
+          <div class="tile-icon">P</div>
+          <h2>Nilce Slides</h2>
+          <p>Presentations with AI layouts, design suggestions and image creation.</p>
+          <span class="badge">Planned</span>
+        </article>
+        <article class="tile sheets">
+          <div class="tile-icon">X</div>
+          <h2>Nilce Sheets</h2>
+          <p>Spreadsheets where AI writes, explains and checks your formulas.</p>
+          <span class="badge">Planned</span>
+        </article>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view">
+      <h1>AI settings</h1>
+      <p class="lead">Nilce works with free AI that runs on your own PC, or with an online AI service if you have a key.</p>
+      <form id="settings-form">
+        <fieldset>
+          <legend>AI provider</legend>
+          <label><input type="radio" name="aiProvider" value="ollama"> Free, on this PC (Ollama)</label>
+          <label><input type="radio" name="aiProvider" value="openai-compatible"> Online service (OpenAI-compatible API)</label>
+          <label><input type="radio" name="aiProvider" value="anthropic"> Online service (Anthropic Claude API)</label>
+        </fieldset>
+
+        <fieldset data-provider="ollama">
+          <legend>Ollama</legend>
+          <p class="hint">Install Ollama for free from <a href="https://ollama.com/download" target="_blank">ollama.com</a>, then run <code>ollama pull llama3.2</code>.</p>
+          <label>Address <input name="ollamaUrl" type="text"></label>
+          <label>Model <input name="ollamaModel" type="text"></label>
+          <button type="button" id="test-ollama">Test connection</button>
+          <span id="test-result" class="hint"></span>
+        </fieldset>
+
+        <fieldset data-provider="openai-compatible anthropic">
+          <legend>Online service</legend>
+          <label class="only-openai">API address <input name="apiBaseUrl" type="text" placeholder="https://api.openai.com/v1"></label>
+          <label>API key <input name="apiKey" type="password" autocomplete="off"></label>
+          <label>Model <input name="apiModel" type="text"></label>
+          <p class="hint">Your key is stored only on this PC.</p>
+        </fieldset>
+
+        <button type="submit" class="primary">Save</button>
+        <span id="save-result" class="hint"></span>
+      </form>
+    </section>
+
+    <section id="view-about" class="view">
+      <h1>About Nilce Office</h1>
+      <p>Nilce Office is free and open-source software, released under the MIT License.</p>
+      <p>Source code and new versions: <a href="https://github.com/mistrioustraveller/nilce-office" target="_blank">github.com/mistrioustraveller/nilce-office</a></p>
+    </section>
+  </main>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{
+  "name": "nilce-office",
+  "productName": "Nilce Office",
+  "version": "0.1.0",
+  "description": "Free, open-source AI office suite for Windows: Docs, Slides and Sheets.",
+  "main": "main.js",
+  "author": "Nilce Office contributors",
+  "license": "MIT",
+  "homepage": "https://github.com/mistrioustraveller/nilce-office",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mistrioustraveller/nilce-office.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.mistrioustraveller.nilceoffice",
+    "productName": "Nilce Office",
+    "files": ["main.js", "preload.js", "src/**/*", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "Nilce-Office-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nilce Office"
+    },
+    "publish": [{ "provider": "github", "owner": "mistrioustraveller", "repo": "nilce-office" }]
+  }
+}

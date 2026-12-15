@@ -1,12 +1,10 @@
 // Bundles the app's browser code with esbuild.
 import { build, context } from 'esbuild';
 
-const options = {
-  entryPoints: { 'sheets.bundle': 'src/sheets/index.js' },
+const shared = {
   outdir: 'src/dist',
   bundle: true,
   format: 'iife',
-  globalName: 'NilceSheetsApp',
   platform: 'browser',
   target: 'chrome140',
   minify: true,
@@ -16,9 +14,13 @@ const options = {
   logLevel: 'info'
 };
 
+const bundles = [
+  { ...shared, entryPoints: { 'sheets.bundle': 'src/sheets/index.js' }, globalName: 'NilceSheetsApp' },
+  { ...shared, entryPoints: { 'docs.bundle': 'src/docs/index.js' }, globalName: 'NilceDocsTools' }
+];
+
 if (process.argv.includes('--watch')) {
-  const ctx = await context(options);
-  await ctx.watch();
+  for (const o of bundles) await (await context(o)).watch();
 } else {
-  await build(options);
+  for (const o of bundles) await build(o);
 }

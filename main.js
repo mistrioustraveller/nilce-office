@@ -55,6 +55,7 @@ function createWindow() {
     }
   });
   win.removeMenu();
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
 
   // Open external links in the user's browser, never inside the app.
@@ -121,9 +122,9 @@ ipcMain.handle('files:openBinary', async (e, filter) => {
   return { file, name: path.basename(file), data: new Uint8Array(buf) };
 });
 
-ipcMain.handle('files:saveBinary', async (e, { data, file, ext, label }) => {
+ipcMain.handle('files:saveBinary', async (e, { data, file, ext, label, forceDialog }) => {
   const win = BrowserWindow.fromWebContents(e.sender);
-  let target = file && file.toLowerCase().endsWith(`.${ext}`) ? file : null;
+  let target = !forceDialog && file && file.toLowerCase().endsWith(`.${ext}`) ? file : null;
   if (!target) {
     const r = await dialog.showSaveDialog(win, {
       defaultPath: file ? file.replace(/\.[^.]+$/, `.${ext}`) : `Untitled.${ext}`,
@@ -178,6 +179,10 @@ async function buildShare({ app: appKind, html, xlsx, baseName, mode, signer, si
   }
   return files;
 }
+
+// Conversions used by Save As (the renderer asks, the main process converts).
+ipcMain.handle('export:docx', async (_e, html) => new Uint8Array(await docToDocx(html)));
+ipcMain.handle('export:pdf', async (_e, html) => new Uint8Array(await htmlToPdf(html)));
 
 ipcMain.handle('share:save', async (e, args) => {
   try {

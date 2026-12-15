@@ -4,7 +4,7 @@ A free, open-source office suite for Windows with AI built in.
 
 | App | What the AI does | Status |
 | --- | --- | --- |
-| **Nilce Docs** (Word-style) | Grammar and spelling fixes, rewriting in different styles, translation. Tables, images, alignment. | Available (open/save .docx) |
+| **Nilce Docs** (Word-style) | Grammar and spelling fixes, rewriting in different styles, translation. Fonts, sizes, colors, tables, images, WordArt, find and replace, print. Save as .docx, .pdf, .html, .txt, .md, .rtf. | Available |
 | **Nilce Slides** (PowerPoint-style) | AI layouts and design, image creation for slides | Planned |
 | **Nilce Sheets** (Excel-style) | Writes and explains formulas. Open and save .xlsx. | Available |
 

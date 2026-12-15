@@ -128,6 +128,41 @@ $('#doc-save').addEventListener('click', async () => {
   if (res) { currentFile = res.file; $('#doc-name').textContent = res.name; setStatus('Saved.'); }
 });
 
+// Save As: every format goes through one place.
+const FORMATS = {
+  docx: { label: 'Word document' }, pdf: { label: 'PDF' }, html: { label: 'Web page' },
+  txt: { label: 'Plain text' }, md: { label: 'Markdown' }, rtf: { label: 'Rich Text' }
+};
+
+async function formatBytes(fmt) {
+  const html = editor.innerHTML;
+  const enc = (t) => new TextEncoder().encode(t);
+  switch (fmt) {
+    case 'docx': return window.nilce.exportDocx(html);
+    case 'pdf': return window.nilce.exportPdf(html);
+    case 'html': return enc(NilceDocsTools.toStandaloneHtml(html, baseNameFor('docs')));
+    case 'txt': return enc(NilceDocsTools.toText(editor));
+    case 'md': return enc(NilceDocsTools.toMarkdown(html));
+    case 'rtf': return enc(NilceDocsTools.toRtf(editor));
+    default: throw new Error(`Unknown format ${fmt}`);
+  }
+}
+
+$('#doc-saveas').addEventListener('change', async (e) => {
+  const fmt = e.target.value;
+  e.target.value = '';
+  if (!fmt) return;
+  try {
+    setStatus('Converting...');
+    const data = await formatBytes(fmt);
+    const res = await window.nilce.saveBinary({ data, file: `${baseNameFor('docs')}.${fmt}`, ext: fmt, label: FORMATS[fmt].label, forceDialog: true });
+    setStatus(res ? `Saved as ${res.name}` : '');
+    if (res && fmt === 'docx') { currentFile = res.file; $('#doc-name').textContent = res.name; }
+  } catch (err) { setStatus(`Could not save: ${err.message}`); }
+});
+
+$('#doc-print').addEventListener('click', () => window.print());
+
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && $('#view-docs').classList.contains('active')) {
     e.preventDefault();
@@ -288,4 +323,129 @@ $('#suite-verify').addEventListener('click', async () => {
   const res = await window.nilce.shareVerify();
   if (!res) return;
   alert(!res.ok ? res.error : res.valid ? `Valid signature by ${res.signer}, signed ${res.signedAt}.` : `Not valid: ${res.reason}`);
+});
+
+// ---------------- Nilce Docs: Word-style tools ----------------
+document.execCommand('styleWithCSS', false, true);
+
+function updateCount() {
+  const text = editor.innerText.trim();
+  const words = text ? text.split(/\s+/).length : 0;
+  $('#doc-count').textContent = `${words} words, ${text.length} characters`;
+}
+editor.addEventListener('input', updateCount);
+new MutationObserver(updateCount).observe(editor, { childList: true });
+updateCount();
+
+$('#fmt-font').addEventListener('change', (e) => { restoreSelection(); document.execCommand('fontName', false, e.target.value); });
+
+$('#fmt-size').addEventListener('change', (e) => {
+  restoreSelection();
+  document.execCommand('fontSize', false, '7');
+  const pt = `${e.target.value}pt`;
+  editor.querySelectorAll('font[size="7"], span').forEach((el) => {
+    if (el.tagName === 'FONT') {
+      const span = document.createElement('span');
+      span.style.fontSize = pt;
+      span.innerHTML = el.innerHTML;
+      el.replaceWith(span);
+    } else if (el.style.fontSize === '-webkit-xxx-large' || el.style.fontSize === 'xxx-large') {
+      el.style.fontSize = pt;
+    }
+  });
+});
+
+$('#fmt-color').addEventListener('input', (e) => { restoreSelection(); document.execCommand('foreColor', false, e.target.value); });
+$('#fmt-highlight').addEventListener('input', (e) => { restoreSelection(); document.execCommand('hiliteColor', false, e.target.value); });
+
+$('#fmt-spacing').addEventListener('change', (e) => {
+  if (!e.target.value) return;
+  restoreSelection();
+  const sel = window.getSelection();
+  if (!sel.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  Array.from(editor.children).forEach((block) => {
+    if (range.intersectsNode(block)) block.style.lineHeight = e.target.value;
+  });
+  e.target.value = '';
+});
+
+$('#insert-link').addEventListener('click', () => {
+  let url = $('#link-url').value.trim();
+  if (!url) return;
+  if (!/^[a-z]+:/i.test(url)) url = `https://${url}`;
+  if (!/^(https?|mailto):/i.test(url)) return;
+  restoreSelection();
+  const sel = window.getSelection();
+  if (sel.isCollapsed) document.execCommand('insertHTML', false, `<a href="${url.replace(/"/g, '')}">${url.replace(/</g, '')}</a>`);
+  else document.execCommand('createLink', false, url);
+  $('#link-url').value = '';
+});
+
+$('#insert-hr').addEventListener('click', () => { restoreSelection(); document.execCommand('insertHorizontalRule'); });
+$('#insert-pagebreak').addEventListener('click', () => {
+  restoreSelection();
+  document.execCommand('insertHTML', false, '<hr class="page-break"><p><br></p>');
+});
+
+// Find and replace
+const findBar = $('#find-bar');
+$('#find-toggle').addEventListener('click', () => { findBar.hidden = !findBar.hidden; if (!findBar.hidden) $('#find-text').focus(); });
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && $('#view-docs').classList.contains('active')) {
+    e.preventDefault(); findBar.hidden = false; $('#find-text').focus();
+  }
+});
+$('#find-next').addEventListener('click', () => {
+  const t = $('#find-text').value;
+  if (!t) return;
+  const found = window.find(t, false, false, true);
+  $('#find-result').textContent = found ? '' : 'Not found';
+});
+$('#find-text').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#find-next').click(); });
+$('#replace-all').addEventListener('click', () => {
+  const t = $('#find-text').value;
+  if (!t) return;
+  const re = new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  const rep = $('#replace-text').value;
+  let count = 0;
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach((n) => {
+    const next = n.nodeValue.replace(re, () => { count += 1; return rep; });
+    if (next !== n.nodeValue) n.nodeValue = next;
+  });
+  $('#find-result').textContent = count ? `Replaced ${count}` : 'Not found';
+});
+
+// WordArt
+const waModal = $('#wordart-modal');
+let waStyle = NilceDocsTools.WORDART_STYLES[0].id;
+function drawWaPreview() {
+  NilceDocsTools.drawWordArt($('#wa-canvas'), $('#wa-text').value || ' ', waStyle, 1);
+}
+NilceDocsTools.WORDART_STYLES.forEach((st) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = st.name; b.dataset.id = st.id;
+  b.addEventListener('click', () => {
+    waStyle = st.id;
+    $$('#wa-styles button').forEach((x) => x.classList.toggle('active', x === b));
+    drawWaPreview();
+  });
+  $('#wa-styles').appendChild(b);
+});
+$('#insert-wordart').addEventListener('click', () => {
+  $$('#wa-styles button').forEach((x) => x.classList.toggle('active', x.dataset.id === waStyle));
+  waModal.hidden = false;
+  drawWaPreview();
+});
+$('#wa-text').addEventListener('input', drawWaPreview);
+$('#wa-cancel').addEventListener('click', () => (waModal.hidden = true));
+$('#wa-insert').addEventListener('click', () => {
+  const text = $('#wa-text').value.trim();
+  if (!text) return;
+  waModal.hidden = true;
+  restoreSelection();
+  document.execCommand('insertHTML', false, `<p>${NilceDocsTools.wordArtHtml(text, waStyle)}</p>`);
 });

@@ -56,9 +56,21 @@
 
     <section id="view-docs" class="view wide">
       <div class="doc-bar">
-        <button id="doc-save" class="primary">Save as .docx</button>
+        <button id="doc-save" class="primary">Save</button>
+        <select id="doc-saveas" title="Save as another format">
+          <option value="">Save as...</option>
+          <option value="docx">Word document (.docx)</option>
+          <option value="pdf">PDF (.pdf)</option>
+          <option value="html">Web page (.html)</option>
+          <option value="txt">Plain text (.txt)</option>
+          <option value="md">Markdown (.md)</option>
+          <option value="rtf">Rich Text (.rtf)</option>
+        </select>
+        <button id="doc-print">Print</button>
         <span id="doc-name" class="hint">Untitled</span>
         <span id="doc-status" class="hint"></span>
+        <span class="spacer"></span>
+        <span id="doc-count" class="hint"></span>
       </div>
       <div class="doc-layout">
         <div class="doc-main">
@@ -66,21 +78,58 @@
             <select id="fmt-block" title="Style">
               <option value="p">Paragraph</option><option value="h1">Heading 1</option>
               <option value="h2">Heading 2</option><option value="h3">Heading 3</option>
+              <option value="blockquote">Quote</option>
             </select>
-            <button data-cmd="bold" title="Bold"><b>B</b></button>
-            <button data-cmd="italic" title="Italic"><i>I</i></button>
-            <button data-cmd="underline" title="Underline"><u>U</u></button>
-            <button data-cmd="insertUnorderedList" title="Bullets">&bull; List</button>
-            <button data-cmd="insertOrderedList" title="Numbers">1. List</button>
+            <select id="fmt-font" title="Font">
+              <option>Calibri</option><option>Arial</option><option>Times New Roman</option>
+              <option>Georgia</option><option>Verdana</option><option>Courier New</option>
+              <option>Segoe UI</option><option>Comic Sans MS</option><option>Impact</option>
+            </select>
+            <select id="fmt-size" title="Size">
+              <option>10</option><option>11</option><option selected>12</option><option>14</option>
+              <option>16</option><option>18</option><option>24</option><option>32</option><option>48</option><option>72</option>
+            </select>
+            <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+            <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+            <button data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+            <button data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+            <button data-cmd="subscript" title="Subscript">x&#8322;</button>
+            <button data-cmd="superscript" title="Superscript">x&#178;</button>
+            <label class="color-pick" title="Text color">A <input id="fmt-color" type="color" value="#000000"></label>
+            <label class="color-pick" title="Highlight">&#9998; <input id="fmt-highlight" type="color" value="#ffff00"></label>
+            <button data-cmd="removeFormat" title="Clear formatting">Clear</button>
+            <span class="tb-sep"></span>
             <button data-cmd="justifyLeft" title="Align left">Left</button>
             <button data-cmd="justifyCenter" title="Center">Center</button>
             <button data-cmd="justifyRight" title="Align right">Right</button>
             <button data-cmd="justifyFull" title="Justify">Justify</button>
-            <span class="tb-group"><input id="tbl-rows" type="number" min="1" max="30" value="3" title="Rows"> x <input id="tbl-cols" type="number" min="1" max="12" value="3" title="Columns"><button id="insert-table">Insert table</button></span>
+            <select id="fmt-spacing" title="Line spacing">
+              <option value="">Spacing</option><option value="1">1.0</option><option value="1.15">1.15</option>
+              <option value="1.5">1.5</option><option value="2">2.0</option>
+            </select>
+            <button data-cmd="outdent" title="Decrease indent">&#8676;</button>
+            <button data-cmd="indent" title="Increase indent">&#8677;</button>
+            <button data-cmd="insertUnorderedList" title="Bullets">&bull; List</button>
+            <button data-cmd="insertOrderedList" title="Numbers">1. List</button>
+            <span class="tb-sep"></span>
+            <span class="tb-group"><input id="tbl-rows" type="number" min="1" max="30" value="3" title="Rows"> x <input id="tbl-cols" type="number" min="1" max="12" value="3" title="Columns"><button id="insert-table">Table</button></span>
             <button id="insert-image" title="Insert image">Image</button>
             <input id="image-input" type="file" accept="image/*" hidden>
+            <button id="insert-wordart" title="Insert WordArt">WordArt</button>
+            <span class="tb-group"><input id="link-url" type="text" placeholder="https://..." title="Link address"><button id="insert-link">Link</button></span>
+            <button id="insert-hr" title="Horizontal line">Line</button>
+            <button id="insert-pagebreak" title="Page break">Page break</button>
+            <span class="tb-sep"></span>
+            <button id="find-toggle" title="Find and replace (Ctrl+F)">Find</button>
             <button data-cmd="undo" title="Undo">Undo</button>
             <button data-cmd="redo" title="Redo">Redo</button>
+          </div>
+          <div id="find-bar" class="find-bar" hidden>
+            <input id="find-text" type="text" placeholder="Find">
+            <input id="replace-text" type="text" placeholder="Replace with">
+            <button id="find-next">Find next</button>
+            <button id="replace-all">Replace all</button>
+            <span id="find-result" class="hint"></span>
           </div>
           <div class="page-wrap"><div id="editor" class="page" contenteditable="true" spellcheck="true"><p><br></p></div></div>
         </div>
@@ -169,6 +218,19 @@
     </section>
   </main>
 
+  <div id="wordart-modal" class="modal" hidden>
+    <div class="modal-card">
+      <h2>WordArt</h2>
+      <label>Text <textarea id="wa-text" rows="2">Your text</textarea></label>
+      <div id="wa-styles" class="wa-styles"></div>
+      <div class="wa-preview"><canvas id="wa-canvas"></canvas></div>
+      <div class="modal-actions">
+        <button id="wa-insert" class="primary">Insert</button>
+        <button id="wa-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <div id="share-modal" class="modal" hidden>
     <div class="modal-card">
       <h2>Sign and share</h2>
@@ -195,6 +257,7 @@
     </div>
   </div>
 
+  <script src="dist/docs.bundle.js"></script>
   <script src="dist/sheets.bundle.js"></script>
   <script src="renderer.js"></script>
 </body>

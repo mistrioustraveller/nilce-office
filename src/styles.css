@@ -80,3 +80,30 @@ main:has(#view-sheets.active) { padding: 20px 24px; }
 .page table { border-collapse: collapse; width: 100%; margin: 8px 0; }
 .page td, .page th { border: 1px solid #999; padding: 6px 8px; min-width: 40px; }
 .page img { max-width: 100%; }
+
+.doc-bar .spacer { flex: 1; }
+.toolbar select, .toolbar input[type=text] { font: inherit; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.toolbar { align-items: center; }
+.tb-sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
+.color-pick { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; cursor: pointer; }
+.color-pick input { width: 26px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: none; }
+#link-url { width: 120px; }
+.find-bar { display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 8px; margin-bottom: 12px; }
+.find-bar input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+.find-bar[hidden] { display: none; }
+.page hr.page-break { border: 0; border-top: 2px dashed #bbb; margin: 24px 0; page-break-after: always; }
+.page blockquote { border-left: 4px solid #cfcfe6; margin: 8px 0; padding: 2px 14px; color: #555; }
+.page a { color: #1a55c8; }
+.wa-styles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.wa-styles button { padding: 8px 4px; font-size: 13px; }
+.wa-styles button.active { border-color: var(--accent); background: #ecebff; font-weight: 600; }
+.wa-preview { background: repeating-conic-gradient(#f3f3f8 0% 25%, #fff 0% 50%) 50% / 16px 16px; border-radius: 10px; padding: 12px; display: grid; place-items: center; min-height: 140px; overflow: auto; }
+.wa-preview canvas { max-width: 100%; height: auto; }
+@media print {
+  body { display: block; height: auto; }
+  .sidebar, .suite-bar, .doc-bar, .toolbar, .find-bar, .ai-panel, .modal { display: none !important; }
+  main { padding: 0 !important; overflow: visible; }
+  .view:not(#view-docs) { display: none !important; }
+  .page-wrap { background: none; padding: 0; overflow: visible; }
+  .page { box-shadow: none; padding: 0; min-height: 0; max-width: none; }
+}

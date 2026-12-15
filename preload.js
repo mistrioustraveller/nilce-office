@@ -13,5 +13,7 @@ contextBridge.exposeInMainWorld('nilce', {
   shareSave: (a) => ipcRenderer.invoke('share:save', a),
   shareEmail: (a) => ipcRenderer.invoke('share:email', a),
   shareVerify: () => ipcRenderer.invoke('share:verify'),
+  exportDocx: (html) => ipcRenderer.invoke('export:docx', html),
+  exportPdf: (html) => ipcRenderer.invoke('export:pdf', html),
   version: () => ipcRenderer.invoke('app:version')
 });

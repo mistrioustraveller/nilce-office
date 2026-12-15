@@ -4,7 +4,7 @@ A free, open-source office suite for Windows with AI built in.
 
 | App | What the AI does | Status |
 | --- | --- | --- |
-| **Nilce Docs** (Word-style) | Grammar and spelling fixes, rewriting in different styles, translation. E-signatures and email are next. | Available (open/save .docx) |
+| **Nilce Docs** (Word-style) | Grammar and spelling fixes, rewriting in different styles, translation. Tables, images, alignment. | Available (open/save .docx) |
 | **Nilce Slides** (PowerPoint-style) | AI layouts and design, image creation for slides | Planned |
 | **Nilce Sheets** (Excel-style) | Writes and explains formulas. Open and save .xlsx. | Available |
 
@@ -13,6 +13,10 @@ A free, open-source office suite for Windows with AI built in.
 Get the latest `Nilce-Office-Setup-x.y.z.exe` from the [Releases page](https://github.com/mistrioustraveller/nilce-office/releases) and run it.
 
 > Windows may show a SmartScreen warning because the installer is not code-signed yet. Click **More info**, then **Run anyway**.
+
+## Sign and share
+
+One **Sign and share** button works in every app. It creates a PDF with a real digital signature (documents), or saves the file with a signature file (.docx, .xlsx), and can open an email draft with the signed file attached in your mail program (Outlook, Thunderbird, Windows Mail). The certificate is created on your PC for free, so it is a personal signature, not one issued by a public authority.
 
 ## Free AI
 

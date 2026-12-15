@@ -43,24 +43,29 @@ function activeRange() {
   return sheet.getActiveRange() || sheet.getRange('A1');
 }
 
+export function newSheet() {
+  replaceWorkbook(emptyWorkbook());
+  currentFile = null; setName('Untitled'); setStatus('');
+}
+
+export async function openSheetBytes(data, name, file) {
+  try {
+    const wb = await xlsxToUniver(data, name);
+    if (!wb) throw new Error('The file has no sheets.');
+    replaceWorkbook(wb);
+    currentFile = file; setName(name); setStatus('Opened.');
+  } catch (e) { setStatus(`Could not open the file: ${e.message}`, true); }
+}
+
+export async function sheetXlsxBytes() {
+  return new Uint8Array(await univerToXlsx(univerAPI.getActiveWorkbook().save()));
+}
+
+export function sheetBaseName() {
+  return (document.getElementById('sheet-name').textContent || 'Untitled').replace(/\.xlsx$/i, '');
+}
+
 export function wireSheetsUi() {
-  document.getElementById('sheet-new').addEventListener('click', () => {
-    if (!confirm('Start a new spreadsheet? Unsaved changes will be lost.')) return;
-    replaceWorkbook(emptyWorkbook());
-    currentFile = null; setName('Untitled'); setStatus('');
-  });
-
-  document.getElementById('sheet-open').addEventListener('click', async () => {
-    const f = await window.nilce.openBinary({ name: 'Excel workbook', extensions: ['xlsx'] });
-    if (!f) return;
-    try {
-      const data = await xlsxToUniver(f.data, f.name);
-      if (!data) throw new Error('The file has no sheets.');
-      replaceWorkbook(data);
-      currentFile = f.file; setName(f.name); setStatus('Opened.');
-    } catch (e) { setStatus(`Could not open the file: ${e.message}`, true); }
-  });
-
   document.getElementById('sheet-save').addEventListener('click', async () => {
     try {
       const snapshot = univerAPI.getActiveWorkbook().save();

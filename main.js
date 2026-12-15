@@ -3,6 +3,8 @@ const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const mammoth = require('mammoth');
 const HTMLToDOCX = require('html-to-docx');
 const { runAction } = require('./ai');
+const os = require('os');
+const sign = require('./sign');
 const path = require('path');
 const fs = require('fs');
 
@@ -13,7 +15,9 @@ const DEFAULT_SETTINGS = {
   apiBaseUrl: '',
   apiKey: '',
   apiModel: '',
-  language: 'en'
+  language: 'en',
+  signerName: '',
+  signerEmail: ''
 };
 
 function settingsPath() {
@@ -62,14 +66,7 @@ function createWindow() {
 
 ipcMain.handle('settings:get', () => readSettings());
 ipcMain.handle('settings:set', (_e, next) => writeSettings(next));
-ipcMain.handle('docs:open', async (e) => {
-  const win = BrowserWindow.fromWebContents(e.sender);
-  const r = await dialog.showOpenDialog(win, {
-    filters: [{ name: 'Documents', extensions: ['docx', 'html', 'txt'] }],
-    properties: ['openFile']
-  });
-  if (r.canceled) return null;
-  const file = r.filePaths[0];
+async function loadDocFile(file) {
   const ext = path.extname(file).toLowerCase();
   let html;
   if (ext === '.docx') {
@@ -79,6 +76,24 @@ ipcMain.handle('docs:open', async (e) => {
     html = ext === '.html' ? raw : raw.split(/\r?\n/).map((l) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('');
   }
   return { file, name: path.basename(file), html };
+}
+
+// One Open dialog for the whole suite: the renderer routes the file by its extension.
+ipcMain.handle('suite:open', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(win, {
+    filters: [
+      { name: 'Office files', extensions: ['docx', 'xlsx', 'html', 'txt'] },
+      { name: 'Documents', extensions: ['docx', 'html', 'txt'] },
+      { name: 'Spreadsheets', extensions: ['xlsx'] }
+    ],
+    properties: ['openFile']
+  });
+  if (r.canceled) return null;
+  const file = r.filePaths[0];
+  const ext = path.extname(file).toLowerCase().slice(1);
+  if (ext === 'xlsx') return { kind: 'sheets', file, name: path.basename(file), data: new Uint8Array(fs.readFileSync(file)) };
+  return { kind: 'docs', ...(await loadDocFile(file)) };
 });
 
 ipcMain.handle('docs:save', async (e, { html, file }) => {
@@ -119,6 +134,91 @@ ipcMain.handle('files:saveBinary', async (e, { data, file, ext, label }) => {
   }
   fs.writeFileSync(target, Buffer.from(data));
   return { file: target, name: path.basename(target) };
+});
+
+
+// ---- Export, electronic signature and email (shared by every app) ----
+async function htmlToPdf(html) {
+  const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+  const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.5}p{margin:0 0 8pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}img{max-width:100%}</style></head><body>${html}</body></html>`;
+  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page));
+  const pdf = await win.webContents.printToPDF({ pageSize: 'Letter', margins: { marginType: 'default' } });
+  win.destroy();
+  return pdf;
+}
+
+async function docToDocx(html) {
+  return Buffer.from(await HTMLToDOCX(`<!DOCTYPE html><html><body>${html}</body></html>`, null, {}));
+}
+
+function identityFor(name, email) {
+  return sign.loadIdentity(app.getPath('userData'), name, email);
+}
+
+// Builds the file that will be shared: a signed PDF, or the original file plus a signature file.
+async function buildShare({ app: appKind, html, xlsx, baseName, mode, signer, signerEmail }) {
+  const name = (signer || '').trim();
+  if (!name) throw new Error('Enter the signer name first.');
+  const identity = identityFor(name, signerEmail);
+  const files = [];
+  if (mode === 'pdf') {
+    if (appKind !== 'docs') throw new Error('PDF export is available for documents.');
+    const pdf = await htmlToPdf(html);
+    const signed = await sign.signPdf(pdf, identity, { name });
+    files.push({ name: `${baseName}.pdf`, data: signed, type: 'application/pdf' });
+  } else {
+    const ext = appKind === 'docs' ? 'docx' : 'xlsx';
+    const bytes = appKind === 'docs' ? await docToDocx(html) : Buffer.from(xlsx);
+    const type = appKind === 'docs'
+      ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    files.push({ name: `${baseName}.${ext}`, data: bytes, type });
+    const sig = sign.signFileDetached(bytes, identity, { name, fileName: `${baseName}.${ext}` });
+    files.push({ name: `${baseName}.${ext}.nilce-signature.json`, data: Buffer.from(JSON.stringify(sig, null, 2)), type: 'application/json' });
+  }
+  return files;
+}
+
+ipcMain.handle('share:save', async (e, args) => {
+  try {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    writeSettings({ signerName: args.signer, signerEmail: args.signerEmail || '' });
+    const files = await buildShare(args);
+    const main = files[0];
+    const r = await dialog.showSaveDialog(win, { defaultPath: main.name });
+    if (r.canceled) return { ok: true, canceled: true };
+    fs.writeFileSync(r.filePath, main.data);
+    for (const extra of files.slice(1)) fs.writeFileSync(path.join(path.dirname(r.filePath), path.basename(r.filePath) + '.nilce-signature.json'), extra.data);
+    return { ok: true, file: r.filePath, signedExtra: files.length > 1 };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+});
+
+ipcMain.handle('share:email', async (_e, args) => {
+  try {
+    writeSettings({ signerName: args.signer, signerEmail: args.signerEmail || '' });
+    const files = await buildShare(args);
+    const eml = sign.buildEml({ to: args.to, subject: args.subject || args.baseName, body: args.body || '', attachments: files });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nilce-mail-'));
+    const file = path.join(dir, `${args.baseName}.eml`);
+    fs.writeFileSync(file, eml);
+    const err = await shell.openPath(file);
+    if (err) return { ok: false, error: `Could not open your mail program: ${err}. The draft is saved at ${file}` };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+});
+
+ipcMain.handle('share:verify', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const a = await dialog.showOpenDialog(win, { title: 'Choose the signed file', properties: ['openFile'] });
+  if (a.canceled) return null;
+  const file = a.filePaths[0];
+  const sigFile = `${file}.nilce-signature.json`;
+  if (!fs.existsSync(sigFile)) return { ok: false, error: 'No signature file (.nilce-signature.json) found next to this file. Signed PDFs can be checked in any PDF reader.' };
+  return { ok: true, ...sign.verifyFileSignature(fs.readFileSync(file), JSON.parse(fs.readFileSync(sigFile, 'utf8'))) };
 });
 
 ipcMain.handle('ai:run', async (_e, { action, text, options }) => {

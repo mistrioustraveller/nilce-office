@@ -102,19 +102,25 @@ $$('.toolbar button, .ai-btn').forEach((b) => b.addEventListener('mousedown', (e
 $$('.toolbar button[data-cmd]').forEach((b) =>
   b.addEventListener('click', () => { restoreSelection(); document.execCommand(b.dataset.cmd); })
 );
+$('#insert-table').addEventListener('click', () => {
+  restoreSelection();
+  const rows = Math.min(30, Math.max(1, parseInt($('#tbl-rows').value, 10) || 3));
+  const cols = Math.min(12, Math.max(1, parseInt($('#tbl-cols').value, 10) || 3));
+  const row = `<tr>${'<td><br></td>'.repeat(cols)}</tr>`;
+  document.execCommand('insertHTML', false, `<table><tbody>${row.repeat(rows)}</tbody></table><p><br></p>`);
+});
+$('#insert-image').addEventListener('click', () => $('#image-input').click());
+$('#image-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => { restoreSelection(); document.execCommand('insertImage', false, reader.result); };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
 $('#fmt-block').addEventListener('change', (e) => {
   restoreSelection();
   document.execCommand('formatBlock', false, e.target.value);
-});
-
-$('#doc-new').addEventListener('click', () => {
-  if (editor.innerText.trim() && !confirm('Start a new document? Unsaved changes will be lost.')) return;
-  setDoc('', null, 'Untitled');
-});
-
-$('#doc-open').addEventListener('click', async () => {
-  const doc = await window.nilce.openDoc();
-  if (doc) { setDoc(doc.html, doc.file, doc.name); setStatus('Opened.'); }
 });
 
 $('#doc-save').addEventListener('click', async () => {
@@ -172,4 +178,114 @@ $$('.ai-btn').forEach((btn) => {
     document.execCommand('insertHTML', false, hasSelection && !result.text.includes('\n') ? escapeHtml(result.text) : html);
     status.textContent = 'Done. Use Undo to revert.';
   });
+});
+
+// ---------------- Suite-wide actions (one Open, one New, one Share for every app) ----------------
+function ensureSheets() { openSheets(); }
+
+async function openInSuite(doc) {
+  if (doc.kind === 'sheets') {
+    showView('sheets');
+    ensureSheets();
+    await NilceSheetsApp.openSheetBytes(doc.data, doc.name, doc.file);
+  } else {
+    showView('docs');
+    setDoc(doc.html, doc.file, doc.name);
+    setStatus('Opened.');
+  }
+}
+
+$('#suite-open').addEventListener('click', async () => {
+  const doc = await window.nilce.suiteOpen();
+  if (doc) openInSuite(doc);
+});
+
+$('#suite-new-doc').addEventListener('click', () => {
+  if (editor.innerText.trim() && !confirm('Start a new document? Unsaved changes will be lost.')) return;
+  showView('docs');
+  setDoc('', null, 'Untitled');
+});
+
+$('#suite-new-sheet').addEventListener('click', () => {
+  showView('sheets');
+  ensureSheets();
+  NilceSheetsApp.newSheet();
+});
+
+// Share dialog
+const modal = $('#share-modal');
+let shareApp = null;
+
+function currentApp() {
+  if ($('#view-sheets').classList.contains('active')) return 'sheets';
+  if ($('#view-docs').classList.contains('active')) return 'docs';
+  return null;
+}
+
+$('#suite-share').addEventListener('click', async () => {
+  shareApp = currentApp();
+  if (!shareApp) { alert('Open a document or spreadsheet first.'); return; }
+  const s = await window.nilce.getSettings();
+  $('#share-signer').value = s.signerName || '';
+  $('#share-signer-email').value = s.signerEmail || '';
+  const isSheet = shareApp === 'sheets';
+  const pdfOption = document.querySelector('input[name=share-mode][value=pdf]');
+  pdfOption.disabled = isSheet;
+  document.querySelector('input[name=share-mode][value=file]').checked = isSheet;
+  pdfOption.checked = !isSheet;
+  const base = baseNameFor(shareApp);
+  $('#share-target').textContent = `${isSheet ? 'Spreadsheet' : 'Document'}: ${base}`;
+  $('#share-subject').value = base;
+  $('#share-status').textContent = '';
+  modal.hidden = false;
+});
+
+function baseNameFor(app) {
+  const name = app === 'sheets' ? NilceSheetsApp.sheetBaseName() : $('#doc-name').textContent;
+  return (name || 'Untitled').replace(/\.(docx|xlsx|html|txt)$/i, '');
+}
+
+async function shareArgs() {
+  const mode = document.querySelector('input[name=share-mode]:checked').value;
+  const args = {
+    app: shareApp, mode, baseName: baseNameFor(shareApp),
+    signer: $('#share-signer').value, signerEmail: $('#share-signer-email').value,
+    to: $('#share-to').value, subject: $('#share-subject').value, body: $('#share-body').value
+  };
+  if (shareApp === 'docs') args.html = editor.innerHTML;
+  else args.xlsx = await NilceSheetsApp.sheetXlsxBytes();
+  return args;
+}
+
+function shareBusy(on, msg) {
+  ['#share-save', '#share-email'].forEach((s) => ($(s).disabled = on));
+  const st = $('#share-status');
+  st.className = 'hint';
+  st.textContent = msg || '';
+}
+
+$('#share-save').addEventListener('click', async () => {
+  shareBusy(true, 'Signing...');
+  const res = await window.nilce.shareSave(await shareArgs());
+  shareBusy(false);
+  const st = $('#share-status');
+  if (!res.ok) { st.className = 'hint error'; st.textContent = res.error; return; }
+  st.textContent = res.canceled ? '' : `Saved and signed: ${res.file}`;
+});
+
+$('#share-email').addEventListener('click', async () => {
+  shareBusy(true, 'Signing and creating the email...');
+  const res = await window.nilce.shareEmail(await shareArgs());
+  shareBusy(false);
+  const st = $('#share-status');
+  if (!res.ok) { st.className = 'hint error'; st.textContent = res.error; return; }
+  st.textContent = 'The email draft opened in your mail program with the signed file attached.';
+});
+
+$('#share-cancel').addEventListener('click', () => (modal.hidden = true));
+
+$('#suite-verify').addEventListener('click', async () => {
+  const res = await window.nilce.shareVerify();
+  if (!res) return;
+  alert(!res.ok ? res.error : res.valid ? `Valid signature by ${res.signer}, signed ${res.signedAt}.` : `Not valid: ${res.reason}`);
 });

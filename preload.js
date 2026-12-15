@@ -9,5 +9,9 @@ contextBridge.exposeInMainWorld('nilce', {
   ai: (action, text, options) => ipcRenderer.invoke('ai:run', { action, text, options }),
   openBinary: (filter) => ipcRenderer.invoke('files:openBinary', filter),
   saveBinary: (args) => ipcRenderer.invoke('files:saveBinary', args),
+  suiteOpen: () => ipcRenderer.invoke('suite:open'),
+  shareSave: (a) => ipcRenderer.invoke('share:save', a),
+  shareEmail: (a) => ipcRenderer.invoke('share:email', a),
+  shareVerify: () => ipcRenderer.invoke('share:verify'),
   version: () => ipcRenderer.invoke('app:version')
 });

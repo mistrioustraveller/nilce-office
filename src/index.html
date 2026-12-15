@@ -21,6 +21,14 @@
   </aside>
 
   <main>
+    <div class="suite-bar">
+      <button id="suite-open" class="primary">Open file...</button>
+      <button id="suite-new-doc">New document</button>
+      <button id="suite-new-sheet">New spreadsheet</button>
+      <span class="spacer"></span>
+      <button id="suite-share" title="Sign, export to PDF or email the current file">Sign and share</button>
+      <button id="suite-verify" title="Check a signature">Verify signature</button>
+    </div>
     <section id="view-home" class="view active">
       <h1>Welcome to Nilce Office</h1>
       <p class="lead">A free, open-source office suite with AI built in.</p>
@@ -48,8 +56,6 @@
 
     <section id="view-docs" class="view wide">
       <div class="doc-bar">
-        <button id="doc-new">New</button>
-        <button id="doc-open">Open</button>
         <button id="doc-save" class="primary">Save as .docx</button>
         <span id="doc-name" class="hint">Untitled</span>
         <span id="doc-status" class="hint"></span>
@@ -66,6 +72,13 @@
             <button data-cmd="underline" title="Underline"><u>U</u></button>
             <button data-cmd="insertUnorderedList" title="Bullets">&bull; List</button>
             <button data-cmd="insertOrderedList" title="Numbers">1. List</button>
+            <button data-cmd="justifyLeft" title="Align left">Left</button>
+            <button data-cmd="justifyCenter" title="Center">Center</button>
+            <button data-cmd="justifyRight" title="Align right">Right</button>
+            <button data-cmd="justifyFull" title="Justify">Justify</button>
+            <span class="tb-group"><input id="tbl-rows" type="number" min="1" max="30" value="3" title="Rows"> x <input id="tbl-cols" type="number" min="1" max="12" value="3" title="Columns"><button id="insert-table">Insert table</button></span>
+            <button id="insert-image" title="Insert image">Image</button>
+            <input id="image-input" type="file" accept="image/*" hidden>
             <button data-cmd="undo" title="Undo">Undo</button>
             <button data-cmd="redo" title="Redo">Redo</button>
           </div>
@@ -99,8 +112,6 @@
 
     <section id="view-sheets" class="view wide">
       <div class="doc-bar">
-        <button id="sheet-new">New</button>
-        <button id="sheet-open">Open .xlsx</button>
         <button id="sheet-save" class="primary">Save as .xlsx</button>
         <span id="sheet-name" class="hint">Untitled</span>
         <span id="sheet-status" class="hint"></span>
@@ -157,6 +168,32 @@
       <p>Source code and new versions: <a href="https://github.com/mistrioustraveller/nilce-office" target="_blank">github.com/mistrioustraveller/nilce-office</a></p>
     </section>
   </main>
+
+  <div id="share-modal" class="modal" hidden>
+    <div class="modal-card">
+      <h2>Sign and share</h2>
+      <p class="hint" id="share-target"></p>
+      <label>Your name (shown in the signature) <input id="share-signer" type="text"></label>
+      <label>Your email (optional) <input id="share-signer-email" type="text"></label>
+      <fieldset>
+        <legend>What to create</legend>
+        <label><input type="radio" name="share-mode" value="pdf" checked> PDF with a digital signature (documents)</label>
+        <label><input type="radio" name="share-mode" value="file"> The file itself plus a signature file (.docx or .xlsx)</label>
+      </fieldset>
+      <fieldset>
+        <legend>Email (optional)</legend>
+        <label>To <input id="share-to" type="text" placeholder="name@example.com"></label>
+        <label>Subject <input id="share-subject" type="text"></label>
+        <label>Message <textarea id="share-body" rows="3"></textarea></label>
+      </fieldset>
+      <div class="modal-actions">
+        <button id="share-save" class="primary">Sign and save...</button>
+        <button id="share-email">Sign and create email</button>
+        <button id="share-cancel">Close</button>
+      </div>
+      <div id="share-status" class="hint"></div>
+    </div>
+  </div>
 
   <script src="dist/sheets.bundle.js"></script>
   <script src="renderer.js"></script>

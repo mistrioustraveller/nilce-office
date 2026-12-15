@@ -6,7 +6,7 @@ A free, open-source office suite for Windows with AI built in.
 | --- | --- | --- |
 | **Nilce Docs** (Word-style) | Grammar and spelling fixes, rewriting in different styles, translation. E-signatures and email are next. | Available (open/save .docx) |
 | **Nilce Slides** (PowerPoint-style) | AI layouts and design, image creation for slides | Planned |
-| **Nilce Sheets** (Excel-style) | Writes, explains and checks formulas and calculations | Planned |
+| **Nilce Sheets** (Excel-style) | Writes and explains formulas. Open and save .xlsx. | Available |
 
 ## Download
 
@@ -30,7 +30,8 @@ Requires Node.js 22.
 
 ```
 npm install
-npm start        # run the app
+npm start        # build and run the app
+npm test         # run the tests
 npm run dist     # build the Windows installer into dist/
 ```
 

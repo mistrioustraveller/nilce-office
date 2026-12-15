@@ -97,6 +97,30 @@ ipcMain.handle('docs:save', async (e, { html, file }) => {
   return { file: target, name: path.basename(target) };
 });
 
+ipcMain.handle('files:openBinary', async (e, filter) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(win, { filters: [filter], properties: ['openFile'] });
+  if (r.canceled) return null;
+  const file = r.filePaths[0];
+  const buf = fs.readFileSync(file);
+  return { file, name: path.basename(file), data: new Uint8Array(buf) };
+});
+
+ipcMain.handle('files:saveBinary', async (e, { data, file, ext, label }) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  let target = file && file.toLowerCase().endsWith(`.${ext}`) ? file : null;
+  if (!target) {
+    const r = await dialog.showSaveDialog(win, {
+      defaultPath: file ? file.replace(/\.[^.]+$/, `.${ext}`) : `Untitled.${ext}`,
+      filters: [{ name: label, extensions: [ext] }]
+    });
+    if (r.canceled) return null;
+    target = r.filePath;
+  }
+  fs.writeFileSync(target, Buffer.from(data));
+  return { file: target, name: path.basename(target) };
+});
+
 ipcMain.handle('ai:run', async (_e, { action, text, options }) => {
   try {
     return { ok: true, text: await runAction(readSettings(), action, text, options) };

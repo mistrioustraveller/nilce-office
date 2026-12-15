@@ -58,3 +58,8 @@ main:has(#view-docs.active) { padding: 20px 24px; }
 .ai-btn { width: 100%; text-align: left; }
 .ai-btn:disabled { opacity: .5; cursor: wait; }
 #ai-status.error { color: #c0262d; }
+
+main:has(#view-sheets.active) { padding: 20px 24px; }
+#view-sheets.active { display: flex; flex-direction: column; height: 100%; }
+.sheets-root { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
+.ai-panel textarea { padding: 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; resize: vertical; }

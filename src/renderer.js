@@ -6,6 +6,15 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 function showView(name) {
   $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+  if (name === 'sheets') openSheets();
+}
+
+let sheetsReady = false;
+function openSheets() {
+  if (sheetsReady) return;
+  sheetsReady = true;
+  NilceSheetsApp.initSheets();
+  NilceSheetsApp.wireSheetsUi();
 }
 $$('.nav-item').forEach((btn) => btn.addEventListener('click', () => showView(btn.dataset.view)));
 $$('.tile.clickable').forEach((t) => t.addEventListener('click', () => showView(t.dataset.view)));

@@ -48,6 +48,8 @@ async function complete(settings, system, user) {
 const RULES = 'Reply with only the resulting text, with no explanations, quotes or markdown. Keep the original line breaks.';
 
 const ACTIONS = {
+  formula: () => 'You are a spreadsheet expert (Excel-compatible formulas). Reply with exactly one formula that starts with "=" and nothing else. Use English function names and comma separators. Use cell references relative to the selected cell when the request mentions neighbouring data.',
+  explain: () => 'You are a spreadsheet teacher. Explain what the formula does in a few short, plain sentences, then mention one common mistake to avoid. No markdown.',
   fix: () => `You are a careful proofreader. Correct spelling, grammar and punctuation without changing the meaning, tone or language. ${RULES}`,
   rewrite: (o) => `You are an expert editor. Rewrite the text in a ${o.style || 'clear'} writing style, keeping the meaning and the language. ${RULES}`,
   translate: (o) => `You are a professional translator. Translate the text into ${o.language || 'English'}, preserving meaning and tone. ${RULES}`,

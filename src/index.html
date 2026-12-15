@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:* https:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; font-src 'self' data:; worker-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://localhost:* https:">
   <title>Nilce Office</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="dist/sheets.bundle.css">
 </head>
 <body>
   <aside class="sidebar">
@@ -12,6 +13,7 @@
     <nav>
       <button class="nav-item active" data-view="home">Home</button>
       <button class="nav-item" data-view="docs">Docs</button>
+      <button class="nav-item" data-view="sheets">Sheets</button>
       <button class="nav-item" data-view="settings">AI settings</button>
       <button class="nav-item" data-view="about">About</button>
     </nav>
@@ -35,11 +37,11 @@
           <p>Presentations with AI layouts, design suggestions and image creation.</p>
           <span class="badge">Planned</span>
         </article>
-        <article class="tile sheets">
+        <article class="tile sheets clickable" data-view="sheets">
           <div class="tile-icon">X</div>
           <h2>Nilce Sheets</h2>
           <p>Spreadsheets where AI writes, explains and checks your formulas.</p>
-          <span class="badge">Planned</span>
+          <span class="badge ready">Open</span>
         </article>
       </div>
     </section>
@@ -95,6 +97,27 @@
       </div>
     </section>
 
+    <section id="view-sheets" class="view wide">
+      <div class="doc-bar">
+        <button id="sheet-new">New</button>
+        <button id="sheet-open">Open .xlsx</button>
+        <button id="sheet-save" class="primary">Save as .xlsx</button>
+        <span id="sheet-name" class="hint">Untitled</span>
+        <span id="sheet-status" class="hint"></span>
+      </div>
+      <div class="doc-layout">
+        <div id="sheets-root" class="sheets-root"></div>
+        <aside class="ai-panel">
+          <h3>AI formulas</h3>
+          <p class="hint">Select a cell, describe the calculation and the AI writes the formula into it.</p>
+          <textarea id="sheet-ai-prompt" rows="4" placeholder="Example: sum column B from row 2 to row 20"></textarea>
+          <button class="ai-btn" data-sheet-ai="formula">Write formula</button>
+          <button class="ai-btn" data-sheet-ai="explain">Explain selected formula</button>
+          <div id="sheet-ai-status" class="hint"></div>
+        </aside>
+      </div>
+    </section>
+
     <section id="view-settings" class="view">
       <h1>AI settings</h1>
       <p class="lead">Nilce works with free AI that runs on your own PC, or with an online AI service if you have a key.</p>
@@ -135,6 +158,7 @@
     </section>
   </main>
 
+  <script src="dist/sheets.bundle.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

@@ -60,5 +60,8 @@
   "dependencies": {
     "html-to-docx": "^2.0.0",
     "mammoth": "^1.13.1"
+  },
+  "bugs": {
+    "url": "https://github.com/mistrioustraveller/nilce-office/issues"
   }
 }

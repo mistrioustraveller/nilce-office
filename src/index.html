@@ -168,6 +168,13 @@
           <button class="ai-btn" data-ai="translate">Translate</button>
           <button class="ai-btn" data-ai="shorten">Make shorter</button>
           <button class="ai-btn" data-ai="expand">Make longer</button>
+          <button class="ai-btn" data-ai="summarize">Summarize</button>
+          <button class="ai-btn" data-ai="continue">Continue writing</button>
+          <button class="ai-btn" data-ai="variants">Create 3 versions to choose from</button>
+          <label>Ask the AI to do something with the text
+            <textarea id="ai-custom" rows="3" placeholder="Example: make it more formal and add a closing line"></textarea>
+          </label>
+          <button class="ai-btn" data-ai="custom">Apply instruction</button>
           <div id="ai-status" class="hint"></div>
       </div>
     </section>
@@ -350,6 +357,14 @@ Q4, 210, 120</textarea></label>
       <h2>Keyboard shortcuts</h2>
       <div id="keys-list" class="keys-list"></div>
       <div class="modal-actions"><button id="keys-close" class="primary">Close</button></div>
+    </div>
+  </div>
+
+  <div id="variants-modal" class="modal" hidden>
+    <div class="modal-card">
+      <h2>Choose a version</h2>
+      <div id="variants-list" class="variants-list"></div>
+      <div class="modal-actions"><button id="variants-close">Cancel</button></div>
     </div>
   </div>
 

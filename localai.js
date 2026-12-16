@@ -134,14 +134,14 @@ async function loadModelFile(file) {
 }
 
 // Runs one prompt. Requests are queued: a local model answers one at a time.
-function complete(file, system, user, { schema, maxTokens = 2048 } = {}) {
+function complete(file, system, user, { schema, maxTokens = 2048, temperature } = {}) {
   const job = queue.then(async () => {
     const l = await loadModelFile(file);
     const { LlamaChatSession } = await import('node-llama-cpp');
     const sequence = l.context.getSequence();
     const session = new LlamaChatSession({ contextSequence: sequence, systemPrompt: system });
     try {
-      const opts = { maxTokens, temperature: schema ? 0.5 : 0.1 };
+      const opts = { maxTokens, temperature: temperature ?? (schema ? 0.5 : 0.1) };
       if (schema) opts.grammar = await l.llama.createGrammarForJsonSchema(schema);
       return (await session.prompt(user, opts)).trim();
     } finally {

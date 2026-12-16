@@ -106,3 +106,4 @@
   // Slides stage must refit when the AI panel or window changes.
   window.addEventListener('resize', () => {});
 })();
+document.getElementById('variants-close').addEventListener('click', () => { document.getElementById('variants-modal').hidden = true; });

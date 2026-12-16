@@ -74,3 +74,6 @@ npm run dist     # build the Windows installer into dist/
 
 ## What is new in 0.9.1
 - Keyboard shortcuts for every app (press F1 for the list): app switching (Alt+1..4), formatting, headings, lists, links, page layout, charts, AI actions, slide editing and presenting (F5).
+
+## What is new in 0.10.0
+- The AI text tools never answer like a chatbot: each action returns only the edited text and invalid answers are retried. New tools: summarize, continue writing, three versions to choose from, and a free instruction box.

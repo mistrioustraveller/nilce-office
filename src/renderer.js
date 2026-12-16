@@ -176,9 +176,12 @@ $$('.ai-btn').forEach((btn) => {
     $$('.ai-btn').forEach((b) => (b.disabled = true));
     status.className = 'hint';
     status.textContent = 'Working...';
-    const result = await window.nilce.ai(btn.dataset.ai, text, {
+    const action = btn.dataset.ai;
+    if (action === 'custom' && !$('#ai-custom').value.trim()) { $$('.ai-btn').forEach((b) => (b.disabled = false)); status.className = 'hint error'; status.textContent = 'Write the instruction first.'; return; }
+    const result = await window.nilce.ai(action, text, {
       style: $('#ai-style').value,
-      language: $('#ai-lang').value
+      language: $('#ai-lang').value,
+      prompt: $('#ai-custom').value
     });
     $$('.ai-btn').forEach((b) => (b.disabled = false));
 
@@ -187,13 +190,38 @@ $$('.ai-btn').forEach((btn) => {
       status.textContent = aiFailText(result);
       return;
     }
-    // Replace through the editor's own command so Undo works.
-    editor.focus();
-    sel.removeAllRanges();
-    sel.addRange(target);
-    const html = result.text.split(/\n+/).map((l) => `<p>${escapeHtml(l)}</p>`).join('');
-    document.execCommand('insertHTML', false, hasSelection && !result.text.includes('\n') ? escapeHtml(result.text) : html);
-    status.textContent = 'Done. Use Undo to revert.';
+    const toHtml = (t) => t.split(/\n+/).map((l) => `<p>${escapeHtml(l)}</p>`).join('');
+    const apply = (txt) => {
+      // Insert through the editor's own command so Undo works.
+      editor.focus();
+      sel.removeAllRanges();
+      const r = target.cloneRange();
+      if (action === 'continue') { if (!hasSelection) r.selectNodeContents(editor); r.collapse(false); }
+      sel.addRange(r);
+      if (action === 'continue') document.execCommand('insertHTML', false, toHtml(txt));
+      else document.execCommand('insertHTML', false, hasSelection && !txt.includes('\n') ? escapeHtml(txt) : toHtml(txt));
+      status.className = 'hint';
+      status.textContent = 'Done. Use Undo to revert.';
+    };
+    if (action === 'variants') {
+      let list = [];
+      try { list = JSON.parse(result.text); } catch (_) { list = [result.text]; }
+      const box = $('#variants-list');
+      box.textContent = '';
+      list.forEach((v, i) => {
+        const bt = document.createElement('button');
+        bt.className = 'variant';
+        bt.innerHTML = '<strong></strong><span></span>';
+        bt.firstChild.textContent = `Version ${i + 1}`;
+        bt.lastChild.textContent = v;
+        bt.addEventListener('click', () => { $('#variants-modal').hidden = true; apply(v); });
+        box.appendChild(bt);
+      });
+      $('#variants-modal').hidden = false;
+      status.textContent = 'Pick a version.';
+      return;
+    }
+    apply(result.text);
   });
 });
 

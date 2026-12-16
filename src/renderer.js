@@ -9,6 +9,7 @@ function showView(name) {
   document.body.dataset.view = name;
   if (name === 'sheets') openSheets();
   if (name === 'slides') openSlides();
+  if (name === 'pdf') NilcePdfApp.wirePdfUi();
 }
 
 let slidesReady = false;
@@ -230,6 +231,11 @@ function ensureSheets() { openSheets(); }
 
 async function openInSuite(doc) {
   if (!doc || doc.error) { if (doc && window.toast) window.toast(doc.error, 6000); return; }
+  if (doc.kind === 'pdf') {
+    showView('pdf');
+    await NilcePdfApp.openPdfBytes(doc.data, doc.name, doc.file);
+    return;
+  }
   if (doc.kind === 'slides') {
     showView('slides');
     await NilceSlidesApp.openSlidesBytes(doc.data, doc.name, doc.file);
@@ -276,6 +282,7 @@ function currentApp() {
   if ($('#view-sheets').classList.contains('active')) return 'sheets';
   if ($('#view-slides').classList.contains('active')) return 'slides';
   if ($('#view-docs').classList.contains('active')) return 'docs';
+  if ($('#view-pdf').classList.contains('active')) return 'pdf';
   return null;
 }
 

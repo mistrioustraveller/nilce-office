@@ -33,6 +33,17 @@ const APPS = {
   }
 };
 
+APPS.pdf = {
+  label: 'PDF', native: 'pdf',
+  formats: [['pdf', 'PDF']],
+  base: () => NilcePdfApp.pdfBaseName(),
+  getFile: () => NilcePdfApp.pdfGetFile(),
+  setFile: (file, name) => NilcePdfApp.pdfSetFile(file, name),
+  bytes: () => NilcePdfApp.pdfBytesOut(),
+  msg: (m, err) => NilcePdfApp.pdfMessage(m, err),
+  print: async () => window.nilce.printHtml({ html: await NilcePdfApp.pdfPrintHtml(), slides: true })
+};
+
 const extOf = (f) => (f && f.includes('.') ? f.split('.').pop().toLowerCase() : '');
 const folderOfPath = (f) => (f ? f.replace(/[\\/][^\\/]*$/, '') : '');
 

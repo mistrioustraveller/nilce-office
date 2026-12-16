@@ -67,7 +67,7 @@
       $('#slides-ai-create').click();
     }, 150);
   });
-  const KIND_ICON = { docx: 'doc', doc: 'doc', odt: 'doc', txt: 'doc', md: 'doc', html: 'doc', rtf: 'doc', xlsx: 'sheet', csv: 'sheet', tsv: 'sheet', pptx: 'slide' };
+  const KIND_ICON = { docx: 'doc', doc: 'doc', odt: 'doc', txt: 'doc', md: 'doc', html: 'doc', rtf: 'doc', xlsx: 'sheet', csv: 'sheet', tsv: 'sheet', pptx: 'slide', pdf: 'pdf' };
   async function renderRecent() {
     const box = $('#home-recent');
     let list = [];

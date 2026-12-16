@@ -17,6 +17,7 @@ const shared = {
 const bundles = [
   { ...shared, entryPoints: { 'sheets.bundle': 'src/sheets/index.js' }, globalName: 'NilceSheetsApp' },
   { ...shared, entryPoints: { 'slides.bundle': 'src/slides/index.js' }, globalName: 'NilceSlidesApp' },
+  { ...shared, entryPoints: { 'pdf.bundle': 'src/pdf/index.js' }, globalName: 'NilcePdfApp' },
   { ...shared, entryPoints: { 'docs.bundle': 'src/docs/index.js' }, globalName: 'NilceDocsTools' }
 ];
 

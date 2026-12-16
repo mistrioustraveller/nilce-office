@@ -103,6 +103,7 @@ async function openFilePathUnsafe(file) {
   rememberFile(file);
   const base = { file, name: path.basename(file) };
   if (ext === 'pptx') return { kind: 'slides', ...base, data: new Uint8Array(fs.readFileSync(file)) };
+  if (ext === 'pdf') return { kind: 'pdf', ...base, data: new Uint8Array(fs.readFileSync(file)) };
   if (ext === 'xlsx') return { kind: 'sheets', ...base, data: new Uint8Array(fs.readFileSync(file)) };
   if (ext === 'csv' || ext === 'tsv') return { kind: 'sheets', file: null, name: path.basename(file).replace(/\.(csv|tsv)$/i, '.xlsx'), data: await importers.textToXlsxBytes(file) };
   if (['xls', 'ods', 'ppt', 'odp', 'key', 'numbers', 'pages'].includes(ext)) return { error: `Nilce Office cannot open .${ext} files yet. Save the file as .xlsx, .pptx or .docx in the original program and open that.` };
@@ -166,6 +167,14 @@ ipcMain.handle('files:writeFile', async (_e, { file, data }) => {
 ipcMain.handle('system:openSecurity', async () => {
   if (process.platform !== 'win32') return false;
   try { await shell.openExternal('windowsdefender://ransomwareprotection'); return true; } catch { return false; }
+});
+
+ipcMain.handle('pdf:toHtml', async (_e, data) => {
+  try {
+    const tmp = path.join(app.getPath('temp'), `nilce-${Date.now()}.pdf`);
+    fs.writeFileSync(tmp, Buffer.from(data));
+    try { return { ok: true, html: await importers.loadDocHtml(tmp) }; } finally { fs.rmSync(tmp, { force: true }); }
+  } catch (err) { return { ok: false, error: String(err.message || err) }; }
 });
 
 ipcMain.handle('pdf:esign', async (_e, { bytes, png, pages, position, date, name, digital, signerEmail }) => {

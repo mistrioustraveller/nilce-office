@@ -7,7 +7,7 @@
 
   const LIST = [
     ['General', [['Ctrl+N', 'New file'], ['Ctrl+O', 'Open'], ['Ctrl+S', 'Save'], ['Ctrl+Shift+S', 'Save as'], ['Ctrl+P', 'Print'],
-      ['Alt+1 / 2 / 3 / 4', 'Home / Docs / Sheets / Slides'], ['Ctrl+Shift+A', 'Show or hide the AI panel'], ['Ctrl+Shift+E', 'Share, sign or email'], ['Ctrl+Shift+D', 'Dark / light theme'], ['F1 or Ctrl+/', 'This help'], ['Esc', 'Close menus']]],
+      ['Alt+1 / 2 / 3 / 4 / 5', 'Home / Docs / Sheets / Slides / PDF'], ['Ctrl+Shift+A', 'Show or hide the AI panel'], ['Ctrl+Shift+E', 'Share, sign or email'], ['Ctrl+Shift+D', 'Dark / light theme'], ['F1 or Ctrl+/', 'This help'], ['Esc', 'Close menus']]],
     ['Documents', [['Ctrl+B / I / U', 'Bold / italic / underline'], ['Ctrl+E / L / R / J', 'Center / left / right / justify'], ['Ctrl+Alt+1 / 2 / 3', 'Heading 1 / 2 / 3'], ['Ctrl+Alt+0', 'Normal text'],
       ['Ctrl+Shift+7 / 8', 'Numbered / bulleted list'], ['Ctrl+K', 'Insert link'], ['Ctrl+F', 'Find and replace'], ['Ctrl+Enter', 'Page break'], ['Ctrl+\\', 'Clear formatting'],
       ['Ctrl+Z / Y', 'Undo / redo'], ['Alt+P', 'Page layout'], ['Ctrl+Alt+C', 'Insert chart'], ['Ctrl+Shift+F', 'Fix grammar with AI'], ['Ctrl+Shift+T', 'Translate with AI'], ['Right click', 'Picture, table and text menu']]],
@@ -28,7 +28,7 @@
     const mod = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
     if (e.key === 'Escape') { document.querySelectorAll('.modal').forEach((m) => { if (m.id !== 'slides-present') m.hidden = true; }); return; }
     if (e.key === 'F1' || (mod && e.key === '/')) { e.preventDefault(); open(); return; }
-    if (e.altKey && !mod && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); showView(['home', 'docs', 'sheets', 'slides'][+e.key - 1]); return; }
+    if (e.altKey && !mod && ['1', '2', '3', '4', '5'].includes(e.key)) { e.preventDefault(); showView(['home', 'docs', 'sheets', 'slides', 'pdf'][+e.key - 1]); return; }
     if (e.key === 'F5' && view() === 'slides') { e.preventDefault(); click('#slides-present-btn'); return; }
     if (!mod && !(e.altKey && k === 'p')) return;
     if (e.altKey && !mod && k === 'p' && view() === 'docs') { e.preventDefault(); click('#page-setup'); return; }

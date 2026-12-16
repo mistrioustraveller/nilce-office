@@ -81,3 +81,6 @@ npm run dist     # build the Windows installer into dist/
 ## What is new in 0.11.0
 - Open more formats: .doc, .odt, .rtf, .txt, .md, .html, PDF (text layer) and CSV/TSV.
 - Electronic signature: draw, type or use a picture of your signature; place it in a document with the date, or sign any PDF (position, pages, date, optional digital certificate).
+
+## What is new in 0.12.0
+- **PDF tab**: view PDFs (pages, thumbnails, zoom, search, text selection) and edit them: add text, highlight, draw, rectangles, cover content, place a signature, rotate/delete/reorder/insert pages, merge PDFs, convert the text to an editable document, save and print.

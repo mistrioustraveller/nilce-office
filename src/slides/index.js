@@ -279,7 +279,18 @@ function wireStage() {
     if (!$('#view-slides').classList.contains('active') || (ev.target.closest && ev.target.closest('input, textarea, select, [contenteditable=true]'))) return;
     if (ev.key === 'Delete' && selId) { mutate(() => { slide().elements = slide().elements.filter((x) => x.id !== selId); selId = null; }); }
     else if (ev.ctrlKey && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); }
-    else if (ev.ctrlKey && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
+    else if (ev.ctrlKey && (ev.key.toLowerCase() === 'y' || (ev.shiftKey && ev.key.toLowerCase() === 'z'))) { ev.preventDefault(); redo(); }
+    else if (selId && ev.key.startsWith('Arrow')) {
+      ev.preventDefault();
+      const d = ev.shiftKey ? 20 : 4; const e = sel();
+      const dx = ev.key === 'ArrowLeft' ? -d : ev.key === 'ArrowRight' ? d : 0; const dy = ev.key === 'ArrowUp' ? -d : ev.key === 'ArrowDown' ? d : 0;
+      mutate(() => { e.x += dx; e.y += dy; });
+    } else if (ev.ctrlKey && ev.key.toLowerCase() === 'd') {
+      ev.preventDefault();
+      if (selId) { const e = sel(); mutate(() => { const c = JSON.parse(JSON.stringify(e)); c.id = uid(); c.x += 24; c.y += 24; slide().elements.push(c); selId = c.id; }); } else $('#slides-dup').click();
+    } else if (ev.ctrlKey && ev.key.toLowerCase() === 'm') { ev.preventDefault(); $('#slides-add').click(); }
+    else if (ev.key === 'PageDown' && cur < deck.slides.length - 1) { cur++; selId = null; render(); }
+    else if (ev.key === 'PageUp' && cur > 0) { cur--; selId = null; render(); }
   });
 }
 

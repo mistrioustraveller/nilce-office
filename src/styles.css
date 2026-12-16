@@ -249,3 +249,8 @@ body[data-view=docs] [data-for=docs], body[data-view=sheets] [data-for=sheets], 
 .page.has-footer::after { content: attr(data-footer); display: block; color: #888; font-size: 12px; border-top: 1px dashed #ddd; margin-top: 24px; padding-top: 6px; text-align: center; }
 .modal-card .check { flex-direction: row; align-items: center; color: var(--text); font-size: 14px; }
 @media print { .page.has-header::before, .page.has-footer::after { display: none; } }
+
+.keys-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; font-size: 13px; }
+.keys-list h3 { grid-column: 1 / -1; margin: 10px 0 2px; font-size: 13px; color: var(--accent); }
+.keys-list div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+kbd { background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; font: 12px Consolas, monospace; white-space: nowrap; }

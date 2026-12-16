@@ -42,6 +42,7 @@
         <div class="menu list right" id="menu-more" hidden>
           <button class="fs-saveas"><svg class="ic"><use href="#i-saveas"/></svg> Save as...</button>
           <button id="suite-verify"><svg class="ic"><use href="#i-check"/></svg> Verify a signature</button>
+          <button id="more-keys"><svg class="ic"><use href="#i-check"/></svg> Keyboard shortcuts (F1)</button>
           <button id="more-settings" data-view-link="settings"><svg class="ic"><use href="#i-gear"/></svg> Settings and AI</button>
           <button id="theme-toggle"><svg class="ic"><use href="#i-moon"/></svg> Dark / light theme</button>
           <button data-view-link="about"><svg class="ic"><use href="#i-doc"/></svg> About Nilce Office</button>
@@ -344,6 +345,14 @@ Q4, 210, 120</textarea></label>
     </div>
   </div>
 
+  <div id="keys-modal" class="modal" hidden>
+    <div class="modal-card">
+      <h2>Keyboard shortcuts</h2>
+      <div id="keys-list" class="keys-list"></div>
+      <div class="modal-actions"><button id="keys-close" class="primary">Close</button></div>
+    </div>
+  </div>
+
   <div id="aisetup-modal" class="modal" hidden>
     <div class="modal-card">
       <h2>IA gratuita</h2>
@@ -421,5 +430,6 @@ Q4, 210, 120</textarea></label>
   <script src="ctx.js"></script>
   <script src="pagesetup.js"></script>
   <script src="chart.js"></script>
+  <script src="shortcuts.js"></script>
 </body>
 </html>

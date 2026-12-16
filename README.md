@@ -71,3 +71,6 @@ npm run dist     # build the Windows installer into dist/
 ## What is new in 0.9.0
 - **Page layout in Docs**: paper size (Letter, A4, Legal), orientation, margins, header, footer and page numbers; applied to the editor, printing, PDF and Word export.
 - **Charts** (bars, lines, pie) from a small data table, in Docs and Slides.
+
+## What is new in 0.9.1
+- Keyboard shortcuts for every app (press F1 for the list): app switching (Alt+1..4), formatting, headings, lists, links, page layout, charts, AI actions, slide editing and presenting (F5).

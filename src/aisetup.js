@@ -44,6 +44,17 @@
       row.appendChild(act);
       el.appendChild(row);
     });
+    const test = document.createElement('div');
+    test.className = 'row';
+    test.innerHTML = '<button class="t-run">Probar la IA</button><span class="hint t-out"></span>';
+    test.querySelector('.t-run').onclick = async () => {
+      const out = test.querySelector('.t-out'); out.className = 'hint t-out'; out.textContent = 'Probando (la primera vez tarda unos segundos)...';
+      const t0 = Date.now();
+      const r = await window.nilce.ai('fix', 'Ola komo estas, yo estoi byen', {});
+      out.className = r.ok ? 'badge-ok t-out' : 'hint error t-out';
+      out.textContent = r.ok ? `Funciona: "${r.text}" (${Math.round((Date.now() - t0) / 1000)} s)` : r.error;
+    };
+    el.appendChild(test);
     const msg = document.createElement('p');
     msg.className = 'hint msg';
     el.appendChild(msg);

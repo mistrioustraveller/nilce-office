@@ -141,7 +141,7 @@ function complete(file, system, user, { schema, maxTokens = 2048 } = {}) {
     const sequence = l.context.getSequence();
     const session = new LlamaChatSession({ contextSequence: sequence, systemPrompt: system });
     try {
-      const opts = { maxTokens, temperature: 0.4 };
+      const opts = { maxTokens, temperature: schema ? 0.5 : 0.1 };
       if (schema) opts.grammar = await l.llama.createGrammarForJsonSchema(schema);
       return (await session.prompt(user, opts)).trim();
     } finally {

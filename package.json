@@ -1,7 +1,7 @@
 {
   "name": "nilce-office",
   "productName": "Nilce Office",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "description": "Free, open-source AI office suite for Windows: Docs, Slides and Sheets.",
   "main": "main.js",
   "author": "Nilce Office contributors",

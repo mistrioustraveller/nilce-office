@@ -161,6 +161,19 @@ const DECK_SCHEMA = {
   required: ['title', 'slides']
 };
 
+// Small local models drift into English; tell them which language the text is in.
+function detectLang(text) {
+  const w = ` ${text.toLowerCase().replace(/[^a-záéíóúñüàâçèêëîïôûùœã\s]/g, ' ')} `;
+  const score = (list) => list.reduce((n, x) => n + (w.includes(` ${x} `) ? 1 : 0), 0);
+  const langs = {
+    Spanish: score(['el', 'la', 'los', 'las', 'de', 'que', 'y', 'en', 'un', 'una', 'es', 'por', 'con', 'para', 'como', 'yo', 'estoy', 'estoi', 'ola', 'hola', 'komo', 'esta', 'mi', 'no']) + (/[ñ¿¡]/.test(text) ? 2 : 0),
+    English: score(['the', 'and', 'is', 'are', 'to', 'of', 'in', 'that', 'it', 'for', 'with', 'this', 'was', 'i', 'you', 'have', 'not']),
+    Portuguese: score(['o', 'os', 'as', 'um', 'uma', 'não', 'você', 'são', 'com', 'para', 'uma', 'está']) + (/[ãõ]/.test(text) ? 2 : 0),
+    French: score(['le', 'la', 'les', 'des', 'est', 'une', 'pour', 'avec', 'dans', 'je', 'vous', 'ne', 'pas', 'que'])
+  };
+  const best = Object.entries(langs).sort((a, b) => b[1] - a[1])[0];
+  return best[1] >= 1 ? best[0] : '';
+}
 const RULES = 'Reply with only the resulting text, with no explanations, quotes or markdown. Keep the original line breaks.';
 
 const ACTIONS = {
@@ -175,7 +188,11 @@ const ACTIONS = {
 };
 
 async function runAction(settings, ctx, action, text, options = {}) {
-  const system = ACTIONS[action]?.(options);
+  let system = ACTIONS[action]?.(options);
+  if (system && ['fix', 'rewrite', 'shorten', 'expand'].includes(action)) {
+    const lang = detectLang(text);
+    if (lang) system += ` The text is written in ${lang}. Your reply MUST be in ${lang}. Never translate it.`;
+  }
   if (!system) throw new AiError(`Acción desconocida: ${action}`, 'FAILED');
   if (action === 'deck') return complete(settings, ctx, system, text, { schema: DECK_SCHEMA, maxTokens: 3000 });
   if (['formula', 'explain'].includes(action)) return complete(settings, ctx, system, text, { maxTokens: 600 });

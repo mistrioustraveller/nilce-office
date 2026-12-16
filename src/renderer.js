@@ -139,8 +139,8 @@ async function formatBytes(fmt) {
   const html = editor.innerHTML;
   const enc = (t) => new TextEncoder().encode(t);
   switch (fmt) {
-    case 'docx': return window.nilce.exportDocx(html);
-    case 'pdf': return window.nilce.exportPdf(html);
+    case 'docx': return window.nilce.exportDocx(withPage(html));
+    case 'pdf': return window.nilce.exportPdf(withPage(html));
     case 'html': return enc(NilceDocsTools.toStandaloneHtml(html, baseNameFor('docs')));
     case 'txt': return enc(NilceDocsTools.toText(editor));
     case 'md': return enc(NilceDocsTools.toMarkdown(html));
@@ -281,7 +281,7 @@ async function shareArgs() {
     signer: $('#share-signer').value, signerEmail: $('#share-signer-email').value,
     to: $('#share-to').value, subject: $('#share-subject').value, body: $('#share-body').value
   };
-  if (shareApp === 'docs') args.html = editor.innerHTML;
+  if (shareApp === 'docs') args.html = withPage(editor.innerHTML);
   else if (shareApp === 'slides') { args.html = NilceSlidesApp.slidesPdfHtml(); args.bytes = await NilceSlidesApp.slidesPptxBytes(); }
   else args.xlsx = await NilceSheetsApp.sheetXlsxBytes();
   return args;

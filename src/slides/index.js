@@ -390,6 +390,8 @@ export function wireSlidesUi() {
   $('#slides-add-ellipse').addEventListener('click', () => addEl({ id: uid(), type: 'shape', role: 'free', shape: 'ellipse', x: 200, y: 200, w: 180, h: 180, fill: theme().accent }));
   $('#slides-add-image').addEventListener('click', () => pickImage((src) => addEl({ id: uid(), type: 'image', role: 'free', x: 260, y: 140, w: 440, h: 260, src })));
 
+  $('#slides-add-chart').addEventListener('click', () => window.openChart((src) => addEl({ id: uid(), type: 'image', role: 'free', x: 200, y: 110, w: 560, h: 315, src })));
+
   // AI: create a whole presentation
   $('#slides-ai-create').addEventListener('click', async () => {
     const topic = $('#slides-ai-topic').value.trim();

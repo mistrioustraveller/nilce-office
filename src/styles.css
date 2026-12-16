@@ -244,3 +244,8 @@ body[data-view=docs] [data-for=docs], body[data-view=sheets] [data-for=sheets], 
 }
 .ai-panel > *, .slides-props > * { flex-shrink: 0; }
 .ctx { max-height: calc(100vh - 12px); overflow-y: auto; }
+
+.page.has-header::before { content: attr(data-header); display: block; color: #888; font-size: 12px; border-bottom: 1px dashed #ddd; margin: -24px 0 18px; padding-bottom: 6px; }
+.page.has-footer::after { content: attr(data-footer); display: block; color: #888; font-size: 12px; border-top: 1px dashed #ddd; margin-top: 24px; padding-top: 6px; text-align: center; }
+.modal-card .check { flex-direction: row; align-items: center; color: var(--text); font-size: 14px; }
+@media print { .page.has-header::before, .page.has-footer::after { display: none; } }

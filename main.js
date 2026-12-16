@@ -200,8 +200,7 @@ ipcMain.handle('docs:save', async (e, { html, file }) => {
     if (r.canceled) return null;
     target = r.filePath;
   }
-  const doc = await HTMLToDOCX(`<!DOCTYPE html><html><body>${html}</body></html>`, null, {});
-  fs.writeFileSync(target, Buffer.from(doc));
+  fs.writeFileSync(target, await docToDocx(html));
   return { file: target, name: path.basename(target) };
 });
 
@@ -230,20 +229,57 @@ ipcMain.handle('files:saveBinary', async (e, { data, file, ext, label, forceDial
 });
 
 
+// ---- Page layout (paper, margins, header/footer) carried in a leading marker ----
+const PAPER = { letter: [8.5, 11], a4: [8.27, 11.69], legal: [8.5, 14] };
+function parsePage(html) {
+  const m = /^<div data-nilce-page="([^"]*)"><\/div>/.exec(html || '');
+  let page = {};
+  if (m) { try { page = JSON.parse(decodeURIComponent(m[1])); } catch { page = {}; } }
+  const dims = PAPER[page.size] || PAPER.letter;
+  const landscape = page.orient === 'landscape';
+  const cm = (v) => (Number.isFinite(+v) ? +v : 2.54) / 2.54;
+  return {
+    html: m ? html.slice(m[0].length) : html,
+    landscape,
+    width: landscape ? dims[1] : dims[0], height: landscape ? dims[0] : dims[1],
+    margins: { top: cm(page.mt), bottom: cm(page.mb), left: cm(page.ml), right: cm(page.mr) },
+    header: String(page.header || ''), footer: String(page.footer || ''), number: !!page.number
+  };
+}
+const escHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 // ---- Export, electronic signature and email (shared by every app) ----
 async function htmlToPdf(html, opts = {}) {
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+  const lay = opts.slides ? null : parsePage(html);
+  if (lay) html = lay.html;
   const page = opts.slides ? `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${html}</body></html>` : `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.5}p{margin:0 0 8pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}img{max-width:100%}</style></head><body>${html}</body></html>`;
   await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page));
   const pdf = await win.webContents.printToPDF(opts.slides
     ? { pageSize: { width: 10, height: 5.625 }, margins: { marginType: 'none' }, printBackground: true, preferCSSPageSize: true }
-    : { pageSize: 'Letter', margins: { marginType: 'default' }, printBackground: true });
+    : {
+      pageSize: { width: lay.width, height: lay.height }, landscape: false,
+      margins: lay.margins, printBackground: true,
+      displayHeaderFooter: !!(lay.header || lay.footer || lay.number),
+      headerTemplate: `<div style="font-size:9px;color:#666;width:100%;text-align:center;font-family:Calibri,Arial">${escHtml(lay.header)}</div>`,
+      footerTemplate: `<div style="font-size:9px;color:#666;width:100%;text-align:center;font-family:Calibri,Arial">${escHtml(lay.footer)}${lay.number ? `${lay.footer ? ' &nbsp;|&nbsp; ' : ''}Page <span class="pageNumber"></span> of <span class="totalPages"></span>` : ''}</div>`
+    });
   win.destroy();
   return pdf;
 }
 
-async function docToDocx(html) {
-  return Buffer.from(await HTMLToDOCX(`<!DOCTYPE html><html><body>${html}</body></html>`, null, {}));
+async function docToDocx(raw) {
+  const lay = parsePage(raw);
+  const tw = (inch) => Math.round(inch * 1440);
+  const opts = {
+    orientation: lay.landscape ? 'landscape' : 'portrait',
+    pageSize: { width: tw(lay.landscape ? lay.height : lay.width), height: tw(lay.landscape ? lay.width : lay.height) },
+    margins: { top: tw(lay.margins.top), bottom: tw(lay.margins.bottom), left: tw(lay.margins.left), right: tw(lay.margins.right), header: 720, footer: 720, gutter: 0 },
+    header: !!lay.header, footer: !!(lay.footer || lay.number), pageNumber: lay.number
+  };
+  const head = lay.header ? `<p>${escHtml(lay.header)}</p>` : null;
+  const foot = lay.footer ? `<p>${escHtml(lay.footer)}</p>` : (lay.number ? '<p></p>' : null);
+  return Buffer.from(await HTMLToDOCX(`<!DOCTYPE html><html><body>${lay.html}</body></html>`, head, opts, foot));
 }
 
 function identityFor(name, email) {
@@ -279,9 +315,19 @@ async function buildShare({ app: appKind, html, xlsx, bytes: given, baseName, mo
 // Conversions used by Save As (the renderer asks, the main process converts).
 ipcMain.handle('export:print', async (_e, { html, slides }) => {
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: false } });
+  const lay = slides ? null : parsePage(html);
+  const body = lay ? lay.html : html;
+  const fixed = lay ? `${lay.header ? `<div style="position:fixed;top:0;left:0;right:0;text-align:center;font-size:9pt;color:#666">${escHtml(lay.header)}</div>` : ''}${lay.footer ? `<div style="position:fixed;bottom:0;left:0;right:0;text-align:center;font-size:9pt;color:#666">${escHtml(lay.footer)}</div>` : ''}` : '';
   const css = slides ? '' : '<style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.5}p{margin:0 0 8pt}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px}img{max-width:100%}</style>';
-  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<!DOCTYPE html><html><head><meta charset="utf-8">${css}</head><body>${html}</body></html>`));
-  return new Promise((resolve) => win.webContents.print({ silent: false, printBackground: true }, (ok, reason) => { win.destroy(); resolve({ ok, reason }); }));
+  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<!DOCTYPE html><html><head><meta charset="utf-8">${css}</head><body>${fixed}${body}</body></html>`));
+  const opts = { silent: false, printBackground: true };
+  if (lay) {
+    opts.landscape = false;
+    opts.pageSize = { width: Math.round(lay.width * 25400), height: Math.round(lay.height * 25400) };
+    opts.pageSize.width = Math.round(lay.width * 25400);
+    opts.margins = { marginType: 'custom', top: Math.round(lay.margins.top * 96), bottom: Math.round(lay.margins.bottom * 96), left: Math.round(lay.margins.left * 96), right: Math.round(lay.margins.right * 96) };
+  }
+  return new Promise((resolve) => win.webContents.print(opts, (ok, reason) => { win.destroy(); resolve({ ok, reason }); }));
 });
 
 ipcMain.handle('export:slidesPng', async (_e, htmls) => {

@@ -9,7 +9,7 @@ const APPS = {
     setFile: (file, name) => { currentFile = file; $('#doc-name').textContent = name; },
     bytes: (ext) => formatBytes(ext),
     msg: (m) => setStatus(m),
-    print: () => window.nilce.printHtml({ html: editor.innerHTML, slides: false })
+    print: () => window.nilce.printHtml({ html: window.withPage(editor.innerHTML), slides: false })
   },
   sheets: {
     label: 'Spreadsheet', native: 'xlsx',

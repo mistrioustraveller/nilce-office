@@ -68,6 +68,31 @@ async function signPdf(pdfBytes, identity, { name, reason = 'Approved', location
   return new SignPdf().sign(withPlaceholder, signer);
 }
 
+// Places a drawn/typed/image signature (PNG) and an optional date on a PDF.
+async function stampSignature(pdfBytes, png, { pages = 'last', position = 'bottom-right', date = true, name = '', width = 180 } = {}) {
+  const pdf = await PDFDocument.load(pdfBytes);
+  const img = await pdf.embedPng(png);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const all = pdf.getPages();
+  let targets;
+  if (pages === 'all') targets = all;
+  else if (pages === 'first') targets = [all[0]];
+  else if (/^\d+$/.test(String(pages))) targets = [all[Math.min(all.length, Math.max(1, Number(pages))) - 1]];
+  else targets = [all[all.length - 1]];
+  const label = `${name ? `${name} - ` : ''}${new Date().toLocaleDateString('es', { year: 'numeric', month: 'long', day: 'numeric' })}`;
+  for (const page of targets) {
+    const { width: pw } = page.getSize();
+    const w = Math.min(width, pw / 2);
+    const h = (img.height / img.width) * w;
+    const margin = 48;
+    const x = position.endsWith('left') ? margin : position.endsWith('center') ? (pw - w) / 2 : pw - w - margin;
+    const y = position.startsWith('top') ? page.getSize().height - margin - h - 14 : margin + 14;
+    page.drawImage(img, { x, y, width: w, height: h });
+    if (date) page.drawText(label.slice(0, 60), { x, y: y - 12, size: 9, font, color: rgb(0.25, 0.25, 0.3) });
+  }
+  return Buffer.from(await pdf.save());
+}
+
 // Signs any file (docx, xlsx, pptx...) with a detached signature stored next to it.
 function signFileDetached(bytes, identity, { name, fileName }) {
   const buf = Buffer.from(bytes);
@@ -123,4 +148,4 @@ function buildEml({ to = '', subject = '', body = '', attachments = [] }) {
   return lines.join('\r\n');
 }
 
-module.exports = { loadIdentity, signPdf, signFileDetached, verifyFileSignature, buildEml };
+module.exports = { stampSignature, loadIdentity, signPdf, signFileDetached, verifyFileSignature, buildEml };

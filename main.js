@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const mammoth = require('mammoth');
 const HTMLToDOCX = require('html-to-docx');
+const importers = require('./importers');
 const { runAction, generateImage } = require('./ai');
 const localAi = require('./localai');
 const os = require('os');
@@ -90,23 +91,21 @@ function createWindow() {
 ipcMain.handle('settings:get', () => readSettings());
 ipcMain.handle('settings:set', (_e, next) => writeSettings(next));
 async function loadDocFile(file) {
-  const ext = path.extname(file).toLowerCase();
-  let html;
-  if (ext === '.docx') {
-    html = (await mammoth.convertToHtml({ path: file })).value;
-  } else {
-    const raw = fs.readFileSync(file, 'utf8');
-    html = ext === '.html' ? raw : raw.split(/\r?\n/).map((l) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('');
-  }
-  return { file, name: path.basename(file), html };
+  return { file, name: path.basename(file), html: await importers.loadDocHtml(file) };
 }
 
 async function openFilePath(file) {
+  try { return await openFilePathUnsafe(file); } catch (err) { return { error: `Could not open ${path.basename(file)}: ${err.message}` }; }
+}
+
+async function openFilePathUnsafe(file) {
   const ext = path.extname(file).toLowerCase().slice(1);
   rememberFile(file);
   const base = { file, name: path.basename(file) };
   if (ext === 'pptx') return { kind: 'slides', ...base, data: new Uint8Array(fs.readFileSync(file)) };
   if (ext === 'xlsx') return { kind: 'sheets', ...base, data: new Uint8Array(fs.readFileSync(file)) };
+  if (ext === 'csv' || ext === 'tsv') return { kind: 'sheets', file: null, name: path.basename(file).replace(/\.(csv|tsv)$/i, '.xlsx'), data: await importers.textToXlsxBytes(file) };
+  if (['xls', 'ods', 'ppt', 'odp', 'key', 'numbers', 'pages'].includes(ext)) return { error: `Nilce Office cannot open .${ext} files yet. Save the file as .xlsx, .pptx or .docx in the original program and open that.` };
   return { kind: 'docs', ...(await loadDocFile(file)) };
 }
 
@@ -116,9 +115,9 @@ ipcMain.handle('suite:open', async (e) => {
   const r = await dialog.showOpenDialog(win, {
     defaultPath: startFolder(),
     filters: [
-      { name: 'All Office files', extensions: ['docx', 'xlsx', 'pptx', 'html', 'txt'] },
-      { name: 'Documents', extensions: ['docx', 'html', 'txt'] },
-      { name: 'Spreadsheets', extensions: ['xlsx'] },
+      { name: 'All supported files', extensions: ['docx', 'doc', 'odt', 'rtf', 'txt', 'md', 'html', 'htm', 'pdf', 'xlsx', 'csv', 'tsv', 'pptx'] },
+      { name: 'Documents', extensions: ['docx', 'doc', 'odt', 'rtf', 'txt', 'md', 'html', 'htm', 'pdf'] },
+      { name: 'Spreadsheets', extensions: ['xlsx', 'csv', 'tsv'] },
       { name: 'Presentations', extensions: ['pptx'] }
     ],
     properties: ['openFile']
@@ -167,6 +166,17 @@ ipcMain.handle('files:writeFile', async (_e, { file, data }) => {
 ipcMain.handle('system:openSecurity', async () => {
   if (process.platform !== 'win32') return false;
   try { await shell.openExternal('windowsdefender://ransomwareprotection'); return true; } catch { return false; }
+});
+
+ipcMain.handle('pdf:esign', async (_e, { bytes, png, pages, position, date, name, digital, signerEmail }) => {
+  try {
+    let out = await sign.stampSignature(Buffer.from(bytes), Buffer.from(png, 'base64'), { pages, position, date, name });
+    if (digital) {
+      if (!(name || '').trim()) throw new Error('Enter the signer name to add the digital certificate.');
+      out = await sign.signPdf(out, identityFor(name.trim(), signerEmail), { name: name.trim() });
+    }
+    return { ok: true, data: new Uint8Array(out) };
+  } catch (err) { return { ok: false, error: String(err.message || err) }; }
 });
 
 ipcMain.handle('system:openFolder', async (_e, folder) => shell.openPath(folder));
@@ -444,6 +454,23 @@ if (process.argv.includes('--ai-selftest')) {
       const text = await runAction({ ...readSettings(), aiProvider: 'auto' }, { modelsDir: modelsDir() }, 'fix', 'Ola komo estas, yo estoi byen', {});
       lines.push(`ANSWER: ${text}`);
       code = text && text.trim() ? 0 : 1;
+      // Opening formats and signing, inside the packaged app.
+      const { PDFDocument, StandardFonts } = require('pdf-lib');
+      const tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'nilce-st-'));
+      const pdf = await PDFDocument.create(); const font = await pdf.embedFont(StandardFonts.Helvetica);
+      pdf.addPage().drawText('Hola desde el PDF', { x: 50, y: 700, font, size: 14 });
+      const pdfPath = path.join(tmp, 'a.pdf'); fs.writeFileSync(pdfPath, await pdf.save());
+      const pdfHtml = await importers.loadDocHtml(pdfPath);
+      lines.push(`PDF_OPEN: ${pdfHtml.replace(/<[^>]+>/g, ' ').trim()}`);
+      if (!/Hola desde el PDF/.test(pdfHtml)) code = 1;
+      fs.writeFileSync(path.join(tmp, 'a.rtf'), '{\\rtf1\\ansi Hola RTF\\par}');
+      const rtf = await importers.loadDocHtml(path.join(tmp, 'a.rtf'));
+      if (!/Hola RTF/.test(rtf)) { code = 1; lines.push('RTF_FAIL'); }
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+      const signed = await sign.stampSignature(fs.readFileSync(pdfPath), png, { name: 'Test' });
+      const digital = await sign.signPdf(signed, identityFor('Test', ''), { name: 'Test' });
+      lines.push(`SIGNED_BYTES: ${digital.length} byterange=${digital.includes('/ByteRange')}`);
+      if (!digital.includes('/ByteRange')) code = 1;
     } catch (err) {
       lines.push(`ERROR code=${err.code} message=${err.message}`, String(err.stack || ''));
     }

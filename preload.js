@@ -35,5 +35,6 @@ contextBridge.exposeInMainWorld('nilce', {
   aiSetupRemove: (id) => ipcRenderer.invoke('aisetup:remove', id),
   aiSetupUse: (id) => ipcRenderer.invoke('aisetup:use', id),
   onAiProgress: (cb) => ipcRenderer.on('aisetup:progress', (_e, p) => cb(p)),
+  esignPdf: (args) => ipcRenderer.invoke('pdf:esign', args),
   version: () => ipcRenderer.invoke('app:version')
 });

@@ -77,3 +77,7 @@ npm run dist     # build the Windows installer into dist/
 
 ## What is new in 0.10.0
 - The AI text tools never answer like a chatbot: each action returns only the edited text and invalid answers are retried. New tools: summarize, continue writing, three versions to choose from, and a free instruction box.
+
+## What is new in 0.11.0
+- Open more formats: .doc, .odt, .rtf, .txt, .md, .html, PDF (text layer) and CSV/TSV.
+- Electronic signature: draw, type or use a picture of your signature; place it in a document with the date, or sign any PDF (position, pages, date, optional digital certificate).

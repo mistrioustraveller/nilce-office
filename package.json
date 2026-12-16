@@ -1,7 +1,7 @@
 {
   "name": "nilce-office",
   "productName": "Nilce Office",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Free, open-source AI office suite for Windows: Docs, Slides and Sheets.",
   "main": "main.js",
   "author": "Nilce Office contributors",
@@ -38,6 +38,7 @@
       "main.js",
       "preload.js",
       "ai.js",
+      "importers.js",
       "localai.js",
       "sign.js",
       "src/**/*",
@@ -91,9 +92,12 @@
     "@signpdf/signpdf": "^4.1.0",
     "html-to-docx": "^2.0.0",
     "mammoth": "^1.13.1",
+    "marked": "^18.4.2",
     "node-forge": "^1.4.5",
     "node-llama-cpp": "^3.22.4",
-    "pdf-lib": "^1.17.1"
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "word-extractor": "^1.0.4"
   },
   "bugs": {
     "url": "https://github.com/mistrioustraveller/nilce-office/issues"

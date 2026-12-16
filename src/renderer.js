@@ -229,6 +229,7 @@ $$('.ai-btn').forEach((btn) => {
 function ensureSheets() { openSheets(); }
 
 async function openInSuite(doc) {
+  if (!doc || doc.error) { if (doc && window.toast) window.toast(doc.error, 6000); return; }
   if (doc.kind === 'slides') {
     showView('slides');
     await NilceSlidesApp.openSlidesBytes(doc.data, doc.name, doc.file);

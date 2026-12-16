@@ -259,3 +259,9 @@ kbd { background: var(--panel2); border: 1px solid var(--border); border-radius:
 .variant { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; align-self: stretch; padding: 10px 14px; }
 .variant span { color: var(--muted); font-size: 13px; white-space: pre-wrap; }
 .variant:hover { border-color: var(--accent); }
+
+#sig-canvas, #sig-typed-canvas { width: 100%; border: 1px dashed var(--border); border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; }
+#sig-typed-canvas { cursor: default; }
+.sig-tabs button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.sig-thumb { max-height: 60px; max-width: 220px; background: #fff; border: 1px solid var(--border); border-radius: 6px; }
+#sig-text { min-width: 260px; }

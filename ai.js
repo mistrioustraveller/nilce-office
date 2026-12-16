@@ -92,8 +92,8 @@ async function viaFreeOnline(s, system, user) {
 async function complete(settings, ctx, system, user, opts = {}) {
   const s = settings;
   const provider = s.aiProvider || 'auto';
-  const model = local.activeModel(ctx.modelsDir, s.localModel);
-  const useLocal = () => local.complete(local.modelPath(ctx.modelsDir, model), system, user, { schema: opts.schema, maxTokens: opts.maxTokens, temperature: opts.temperature });
+  const model = local.activeModel(ctx.modelsDir, opts.preferQuality && local.listModels(ctx.modelsDir).some((m) => m.id === 'calidad' && m.downloaded) ? 'calidad' : s.localModel);
+  const useLocal = () => local.complete(local.modelPath(ctx.modelsDir, model), system, user, { schema: opts.schema, maxTokens: opts.maxTokens, temperature: opts.temperature, repeatPenalty: opts.repeatPenalty });
 
   if (provider === 'anthropic') return viaAnthropic(s, system, user);
   if (provider === 'openai-compatible') return viaOpenAi(s, s.apiBaseUrl || 'https://api.openai.com/v1', s.apiKey, s.apiModel, system, user);
@@ -140,25 +140,32 @@ function chunkLines(text, max = 1600) {
   return chunks;
 }
 
+const LAYOUT_IDS = ['content', 'two', 'image', 'imageLeft', 'imageFull', 'quote', 'stats', 'section', 'closing'];
 const DECK_SCHEMA = {
   type: 'object',
   properties: {
-    title: { type: 'string' },
+    title: { type: 'string', maxLength: 70 },
+    subtitle: { type: 'string', maxLength: 110 },
+    cover: { type: 'string', maxLength: 140 },
     slides: {
       type: 'array',
+      minItems: 3,
+      maxItems: 20,
       items: {
         type: 'object',
         properties: {
-          title: { type: 'string' },
-          bullets: { type: 'array', items: { type: 'string' } },
-          notes: { type: 'string' },
-          imagePrompt: { type: 'string' }
+          layout: { enum: LAYOUT_IDS },
+          title: { type: 'string', maxLength: 60 },
+          bullets: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'string', maxLength: 90 } },
+          notes: { type: 'string', maxLength: 200 },
+          imagePrompt: { type: 'string', maxLength: 140 },
+          searchQuery: { type: 'string', maxLength: 40 }
         },
-        required: ['title', 'bullets', 'notes', 'imagePrompt']
+        required: ['layout', 'title', 'bullets', 'notes', 'imagePrompt', 'searchQuery']
       }
     }
   },
-  required: ['title', 'slides']
+  required: ['title', 'subtitle', 'cover', 'slides']
 };
 
 // Small local models drift into English; tell them which language the text is in.
@@ -179,7 +186,7 @@ const RULES = 'Reply with only the resulting text, with no explanations, quotes 
 const ACTIONS = {
   formula: () => 'You are a spreadsheet expert (Excel-compatible formulas). Reply with exactly one formula that starts with "=" and nothing else. Use English function names and comma separators. Use cell references relative to the selected cell when the request mentions neighbouring data.',
   explain: () => 'You are a spreadsheet teacher. Explain what the formula does in a few short, plain sentences, then mention one common mistake to avoid. No markdown.',
-  deck: (o) => `You design presentation outlines. Reply with ONLY valid JSON, no markdown, in this exact shape: {"title": string, "slides": [{"title": string, "bullets": [string, string, string], "notes": string, "imagePrompt": string}]}. Create exactly ${Math.min(20, Math.max(3, Number(o.count) || 8))} content slides. Each slide has 3 to 5 short bullets (under 12 words each), speaker notes of one or two sentences, and imagePrompt: a short English description of a fitting picture, or an empty string if no picture suits. Write in the same language as the topic.`,
+  deck: (o) => `You are an award-winning presentation designer and storyteller. Create a creative, visually varied presentation. Reply with ONLY valid JSON with: title (catchy, not generic), subtitle (one inspiring line), cover (a vivid English description of a striking cover photo), slides (exactly ${Math.min(20, Math.max(3, Number(o.count) || 8))} slides). Tell a story: hook, context, ideas, evidence, call to action; the last slide uses layout "closing". Each slide has "layout" (one of: content = 3 or 4 bullets; two = 4 or 5 bullets; image = bullets plus a picture; imageLeft = picture plus bullets; imageFull = big photo with a title and one short bullet; quote = bullets are exactly [the memorable quote, its author]; stats = exactly 3 bullets that each start with a big number such as "85% of ..." or "3x faster ..."; section = a divider with a short title and one short bullet; closing). Use at least four different layouts and never the same layout twice in a row. Titles: max 6 words, punchy. Bullets: concrete, under 12 words, never repeated. notes: one sentence for the speaker. imagePrompt: a vivid English description for an AI picture. searchQuery: 2 to 4 English keywords for a stock photo. Write titles, bullets and notes in the language of the topic and never mix languages.`,
   fix: () => `You are a careful proofreader. Correct spelling, grammar and punctuation without changing the meaning, tone or language. ${RULES}`,
   rewrite: (o) => `You are an expert editor. Rewrite the text in a ${o.style || 'clear'} writing style, keeping the meaning and the language. ${RULES}`,
   translate: (o) => `You are a professional translator. Translate the text into ${o.language || 'English'}, preserving meaning and tone. ${RULES}`,
@@ -261,6 +268,78 @@ async function transformOne(settings, ctx, action, system, part, options, lang) 
 
 const VARIANT_STYLES = ['professional', 'friendly', 'concise and direct'];
 
+
+// ---- Presentations: planned first, then written slide by slide in plain text (small models do this far better than forced JSON) ----
+const LAYOUT_HELP = 'content (3-4 bullets), two (4-5 bullets), image (bullets + picture), imageLeft (picture + bullets), imageFull (big photo + title), quote (a memorable quote), stats (3 big numbers), section (divider), closing (last slide)';
+const bulletLines = (t) => String(t).split(/\r?\n/).map((l) => l.trim()).filter((l) => /^([-•*]|\d+[.)])\s+/.test(l)).map((l) => l.replace(/^([-•*]|\d+[.)])\s+/, '').replace(/^["“]|["”]$/g, '').trim()).filter((l) => l.length > 3);
+const tagLine = (t, tag) => { const m = new RegExp(`^\\s*${tag}\\s*[:：]\\s*(.+)$`, 'im').exec(String(t)); return m ? m[1].replace(/^["“]|["”]$/g, '').trim() : ''; };
+
+async function buildDeck(settings, ctx, topic, options) {
+  const n = Math.min(20, Math.max(3, Number(options.count) || 8));
+  const lang = detectLang(topic) || '';
+  const langRule = lang ? ` Write in ${lang}; never mix languages.` : ' Write in the language of the topic; never mix languages.';
+  const say = (m) => { try { ctx.onProgress && ctx.onProgress(m); } catch { /* ignore */ } };
+  const q = { preferQuality: true };
+
+  say('Planning the presentation...');
+  const plan = await complete(settings, ctx,
+    `You are an award-winning presentation designer. Plan a creative presentation about the user's topic. Reply in exactly this format and nothing else:
+TITLE: a catchy title
+SUBTITLE: one inspiring line
+COVER: a vivid English description of a striking cover photo
+${Array.from({ length: n }, (_, i) => `${i + 1}. slide title | 2-3 English keywords for a photo`).join('\n')}
+Use exactly ${n} numbered lines. Slide titles are punchy (max 7 words) and all different, telling a story: hook, context, ideas, evidence, call to action.${langRule}`,
+    topic, { maxTokens: 700, temperature: 0.7, ...q });
+  if (process.env.NILCE_DEBUG) console.log("PLAN>>", plan);
+  const title = tagLine(plan, 'TITLE') || topic.slice(0, 60);
+  const subtitle = tagLine(plan, 'SUBTITLE');
+  const cover = tagLine(plan, 'COVER') || title;
+  let items = String(plan).split(/\r?\n/).map((l) => /^\s*\d+[.)]\s*([^|]+?)\s*(?:\|\s*(.*))?$/.exec(l)).filter(Boolean)
+    .map((m) => ({ title: m[1].replace(/^["“]|["”]$/g, '').trim(), kw: (m[2] || '').trim() }))
+    .filter((x) => x.title.length > 2 && !/^slide title/i.test(x.title));
+  if (items.length < 3) throw new AiError('La IA no pudo planificar la presentación. Inténtalo de nuevo.', 'FAILED');
+  items = items.slice(0, n);
+  const cycle = ['content', 'image', 'two', 'imageLeft'];
+  items.forEach((x, i) => {
+    x.layout = i === items.length - 1 ? 'closing' : (items.length >= 6 && i === items.length - 3) ? 'quote' : (items.length >= 5 && i === Math.floor(items.length / 2)) ? 'stats' : cycle[i % cycle.length];
+    if (i === 0) x.layout = 'content';
+  });
+
+  const slides = [];
+  for (let i = 0; i < items.length; i++) {
+    const sl = items[i];
+    say(`Writing slide ${i + 1} of ${items.length}...`);
+    const head = `Presentation: "${title}" (${topic}). Slide ${i + 1} of ${items.length}: "${sl.title}" (layout ${sl.layout}). Other slides: ${items.map((x) => x.title).filter((t) => t !== sl.title).join('; ')}.`;
+    let format; let sys;
+    if (sl.layout === 'quote') { sys = 'Write one memorable, relevant quote and its author (a real person, or "Proverbio"). Reply in exactly this format:\nQUOTE: the quote\nAUTHOR: the author\nIMAGE: 2-4 English keywords for a stock photo'; }
+    else if (sl.layout === 'stats') { sys = 'Write exactly 3 striking statistics with realistic, well-known figures. Reply in exactly this format, one per line:\n- value | label (under 10 words)\nwhere value is short like 85% or 3x or 1 million. Then a final line:\nIMAGE: 2-4 English keywords for a stock photo'; }
+    else {
+      const k = ['imageFull', 'section', 'closing'].includes(sl.layout) ? [1, 1] : sl.layout === 'two' ? [4, 5] : [3, 4];
+      sys = k[0] === 1 ? 'Write ONE short supporting line (under 12 words). Reply in exactly this format:\n- the line\nIMAGE: 2-4 English keywords for a stock photo'
+        : `Write ${k[0]} to ${k[1]} concrete bullets, each under 12 words, no filler, no repetition, no numbering. Reply in exactly this format:\n- bullet\n- bullet\nIMAGE: 2-4 English keywords for a stock photo`;
+    }
+    format = await complete(settings, ctx, `You write slide content for a presentation.${langRule} ${sys}`, head, { maxTokens: 260, temperature: 0.6, ...q });
+    if (process.env.NILCE_DEBUG) console.log("SLIDE>>", sl.layout, "|", format);
+    const out = { layout: sl.layout, title: sl.title, notes: '', imagePrompt: '', searchQuery: sl.kw || tagLine(format, 'IMAGE') || title };
+    out.imagePrompt = `${out.searchQuery}, high quality, cinematic lighting`;
+    if (sl.layout === 'quote') out.bullets = [tagLine(format, 'QUOTE') || bulletLines(format)[0] || sl.title, tagLine(format, 'AUTHOR') || 'Proverbio'];
+    else if (sl.layout === 'stats') {
+      out.bullets = [];
+      out.stats = bulletLines(format).map((l) => {
+        const m = /^(\d[\d.,]*\s?(?:%|x|X|k|M|millones|millions|million|mil)?)(?![a-z])\s*(?:\||[-:–])?\s*(.*)$/.exec(l.replace(/^\*+|\*+$/g, ''));
+        if (!m) return null;
+        const label = m[2].replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').replace(/^[|\-:–\s]+/, '').trim();
+        return { value: m[1].trim(), label: label || sl.title };
+      }).filter(Boolean).slice(0, 3);
+      if (out.stats.length < 2) { out.layout = 'content'; out.stats = []; out.bullets = [sl.title]; }
+    } else out.bullets = bulletLines(format).map((b) => b.replace(/\s*\(layout[^)]*\)/i, '')).slice(0, 5);
+    if (!out.bullets.length && !out.stats) out.bullets = String(format).split(/\r?\n/).map((l) => l.replace(/\s*\(layout[^)]*\)/i, '').trim()).filter((l) => l && !/^(IMAGE|QUOTE|AUTHOR)\s*:/i.test(l)).slice(0, 1);
+    if (sl.layout !== 'stats' && sl.layout !== 'quote' && !out.bullets.length) out.bullets = [sl.title];
+    slides.push(out);
+  }
+  return JSON.stringify({ title, subtitle, cover, slides });
+}
+
 async function runAction(settings, ctx, action, text, options = {}) {
   if (action === 'variants') {
     const out = [];
@@ -269,7 +348,7 @@ async function runAction(settings, ctx, action, text, options = {}) {
   }
   let system = ACTIONS[action]?.(options);
   if (system === undefined) throw new AiError(`Acción desconocida: ${action}`, 'FAILED');
-  if (action === 'deck') return complete(settings, ctx, system, text, { schema: DECK_SCHEMA, maxTokens: 3000 });
+  if (action === 'deck') return buildDeck(settings, ctx, text, options);
   if (['formula', 'explain'].includes(action)) return complete(settings, ctx, system, text, { maxTokens: 600 });
   const lang = detectLang(text);
   if (lang && !['translate', 'custom'].includes(action)) system += ` The text is written in ${lang}. Your reply MUST be in ${lang}.`;
@@ -326,14 +405,80 @@ async function generateImage(settings, prompt, w = 768, h = 768) {
     return toDataUrl(await fetch(item.url, { signal }), 'image/png');
   }
   const { width, height } = clampSize(w, h, 768);
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`;
   const headers = s.imageKey ? { Authorization: `Bearer ${s.imageKey}` } : {};
-  const res = await fetch(url, { headers, signal });
-  if (res.status === 402 || res.status === 429) {
-    throw new Error('The free image service is busy (it allows about one image every 45 seconds). Wait a moment and try again.');
+  let res;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`;
+    res = await fetch(url, { headers, signal });
+    if (res.status !== 402 && res.status !== 429 && res.status !== 503) break;
+    const wait = Math.min(50, Number(res.headers.get('retry-after')) || 25);
+    if (attempt < 2) await new Promise((r) => setTimeout(r, wait * 1000));
   }
-  if (!res.ok) throw new Error(`The image service returned an error (${res.status}).`);
+  if (res.status === 402 || res.status === 429 || res.status === 503) {
+    throw new Error('El servicio gratuito de imágenes está ocupado (permite una imagen cada ~45 segundos). Espera un momento o usa fotos de internet.');
+  }
+  if (!res.ok) throw new Error(`El servicio de imágenes respondió con un error (${res.status}).`);
   return toDataUrl(res, 'image/jpeg');
 }
 
-module.exports = { looksValid, detectLang, clean, runAction, generateImage, clampSize, AiError };
+// ---- Photos from the internet (Openverse and Wikimedia Commons: free licenses, no key) ----
+const UA = 'NilceOffice/1.0 (open-source office suite; https://github.com/mistrioustraveller/nilce-office)';
+async function searchPhotos(query, { count = 6, shape = 'wide' } = {}) {
+  const signal = AbortSignal.timeout(20000);
+  const q = String(query || '').trim();
+  if (!q) return [];
+  try {
+    const aspect = shape === 'tall' ? 'tall' : shape === 'square' ? 'square' : 'wide';
+    const res = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=${Math.max(count, 8)}&aspect_ratio=${aspect}&mature=false&license_type=commercial,modification`, { headers: { 'User-Agent': UA }, signal });
+    if (res.ok) {
+      const j = await res.json();
+      const list = (j.results || []).filter((r) => r.url && /\.(jpe?g|png)(\?|$)/i.test(r.url)).map((r) => ({
+        thumb: r.thumbnail || r.url, url: r.url, title: r.title || q, creator: r.creator || '', license: `${r.license || ''} ${r.license_version || ''}`.trim(), landing: r.foreign_landing_url || '', source: 'Openverse'
+      }));
+      if (list.length) return list.slice(0, count);
+    }
+  } catch { /* try the next source */ }
+  try {
+    const res = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`${q} filetype:bitmap`)}&gsrnamespace=6&gsrlimit=${count + 4}&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1000&format=json&origin=*`, { headers: { 'User-Agent': UA }, signal });
+    if (res.ok) {
+      const j = await res.json();
+      return Object.values((j.query && j.query.pages) || {}).map((p) => (p.imageinfo || [])[0] && ({
+        thumb: p.imageinfo[0].thumburl, url: p.imageinfo[0].thumburl || p.imageinfo[0].url, title: String(p.title || '').replace(/^File:/, ''),
+        creator: ((p.imageinfo[0].extmetadata || {}).Artist || {}).value ? String(p.imageinfo[0].extmetadata.Artist.value).replace(/<[^>]+>/g, '') : '',
+        license: ((p.imageinfo[0].extmetadata || {}).LicenseShortName || {}).value || '', landing: p.imageinfo[0].descriptionurl || '', source: 'Wikimedia Commons'
+      })).filter((x) => x && x.url && /\.(jpe?g|png)/i.test(x.url)).slice(0, count);
+    }
+  } catch { /* nothing found */ }
+  return [];
+}
+
+async function fetchPhoto(url) {
+  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+  if (!res.ok) throw new Error(`No se pudo descargar la foto (${res.status}).`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > 6 * 1024 * 1024) throw new Error('La foto es demasiado grande.');
+  const type = (res.headers.get('content-type') || 'image/jpeg').split(';')[0];
+  if (!type.startsWith('image/')) throw new Error('El enlace no era una imagen.');
+  return `data:${type};base64,${buf.toString('base64')}`;
+}
+
+// One picture for a slide. mode "photos": web photo first, AI picture as backup; mode "ai": the opposite.
+async function slideImage(settings, { prompt, query, fallback, mode = 'photos', w = 768, h = 432 }) {
+  const shape = w > h * 1.25 ? 'wide' : h > w * 1.25 ? 'tall' : 'square';
+  const viaPhoto = async () => {
+    const queries = [...new Set([query, fallback, prompt].map((x) => String(x || '').trim()).filter(Boolean))];
+    let found = [];
+    for (const qq of queries) { found = await searchPhotos(qq, { count: 5, shape }); if (found.length) break; }
+    for (const p of found) {
+      try { return { src: await fetchPhoto(p.thumb || p.url), credit: `Foto: ${p.title}${p.creator ? ` de ${p.creator}` : ''}${p.license ? ` (${p.license})` : ''} ${p.landing}`.trim(), source: p.source }; } catch { /* next photo */ }
+    }
+    throw new Error('No se encontraron fotos.');
+  };
+  const viaAi = async () => ({ src: await generateImage(settings, prompt || query, w, h), credit: '', source: 'IA' });
+  const order = mode === 'ai' ? [viaAi, viaPhoto] : [viaPhoto, viaAi];
+  let lastErr;
+  for (const f of order) { try { return await f(); } catch (e) { lastErr = e; } }
+  throw lastErr || new Error('No se pudo obtener una imagen.');
+}
+
+module.exports = { searchPhotos, fetchPhoto, slideImage, looksValid, detectLang, clean, runAction, generateImage, clampSize, AiError };

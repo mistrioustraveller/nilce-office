@@ -41,11 +41,11 @@ function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify({
 // ---------- rendering ----------
 function elementStyle(e) {
   let s = `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;`;
-  if (e.type === 'shape') s += `background:${e.fill};${e.shape === 'ellipse' ? 'border-radius:50%;' : ''}`;
+  if (e.type === 'shape') s += `background:${e.fill};${e.alpha != null ? `opacity:${e.alpha};` : ''}${e.shape === 'ellipse' ? 'border-radius:50%;' : ''}`;
   if (e.type === 'text') {
     s += `font-size:${e.size}px;color:${e.color};font-family:'${e.font}',sans-serif;text-align:${e.align};` +
       `font-weight:${e.bold ? 700 : 400};font-style:${e.italic ? 'italic' : 'normal'};` +
-      `justify-content:${e.valign === 'bottom' ? 'flex-end' : 'flex-start'};`;
+      `justify-content:${e.valign === 'bottom' ? 'flex-end' : e.valign === 'middle' ? 'center' : 'flex-start'};`;
   }
   return s;
 }
@@ -109,6 +109,7 @@ function renderProps() {
         <label>Shape <select id="p-shape"><option value="rect"${e.shape === 'rect' ? ' selected' : ''}>Rectangle</option><option value="ellipse"${e.shape === 'ellipse' ? ' selected' : ''}>Ellipse</option></select></label>`;
     } else if (e.type === 'image') {
       h += '<button id="p-img-replace">Choose image file...</button>';
+      h += '<button id="p-img-photo" title="Find a free photo on the internet">Find a web photo</button>';
       if (e.prompt) h += `<button id="p-img-ai" title="Create the picture with free AI">Create image with AI</button><div class="hint">${esc(e.prompt)}</div>`;
     }
     h += '<div class="row"><button id="p-front">Bring forward</button><button id="p-back">Send back</button></div><button id="p-delete">Delete element</button>';
@@ -144,7 +145,8 @@ function wireProps(e) {
   on('#p-front', 'click', () => mutate(() => { const a = slide().elements; a.push(a.splice(a.indexOf(e), 1)[0]); }));
   on('#p-back', 'click', () => mutate(() => { const a = slide().elements; a.unshift(a.splice(a.indexOf(e), 1)[0]); }));
   on('#p-img-replace', 'click', () => pickImage((src) => mutate(() => { e.src = src; })));
-  on('#p-img-ai', 'click', () => generateImageFor(e));
+  on('#p-img-ai', 'click', () => generateImageFor(e, 'ai'));
+  on('#p-img-photo', 'click', () => generateImageFor(e, 'photos'));
   on('#p-ai-rewrite', 'click', async () => {
     status('Improving text...');
     const r = await window.nilce.ai('rewrite', e.text, { style: 'professional' });
@@ -169,14 +171,53 @@ function pickImage(cb) {
 }
 
 // Image generation is provided by the shared image module when it is available.
-async function generateImageFor(e) {
-  if (!window.nilceGenerateImage) return status('Image generation is not available yet.', true);
-  status('Creating image...');
+// Pictures: web photos (fast, free licenses) or AI-made images, always with a designed fallback.
+function makeArt(w, h, seed) {
+  const c = document.createElement('canvas'); c.width = 768; c.height = Math.max(120, Math.round(768 * h / w));
+  const x = c.getContext('2d'); const t = themeById(deck.theme);
+  const g = x.createLinearGradient(0, 0, c.width, c.height); g.addColorStop(0, t.accent); g.addColorStop(1, '#1b1b3a');
+  x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  let n = 0; for (const ch of String(seed || 'x')) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; };
+  for (let k = 0; k < 7; k++) { x.beginPath(); x.arc(rnd() * c.width, rnd() * c.height, 60 + rnd() * 200, 0, 7); x.fillStyle = `rgba(255,255,255,${0.05 + rnd() * 0.12})`; x.fill(); }
+  return c.toDataURL('image/png');
+}
+const imgMode = () => ($('#slides-img-mode') ? $('#slides-img-mode').value : 'photos');
+async function pictureFor(e, mode) {
+  const r = await window.nilce.slideImage({ prompt: e.prompt, query: e.query || e.prompt, fallback: e.fallback, mode, w: Math.round(e.w), h: Math.round(e.h) });
+  if (!r.ok) throw new Error(r.error);
+  return r;
+}
+async function generateImageFor(e, mode = 'ai') {
+  status(mode === 'ai' ? 'Creating the picture with AI (it can take up to a minute)...' : 'Looking for a photo...');
   try {
-    const src = await window.nilceGenerateImage(e.prompt, Math.round(e.w), Math.round(e.h));
-    mutate(() => { e.src = src; });
-    status('Image created.');
+    const r = await pictureFor(e, mode);
+    mutate(() => { e.src = r.src; if (r.credit) slide().notes = `${slide().notes ? `${slide().notes}\n` : ''}${r.credit}`; });
+    status(r.source === 'IA' ? 'Picture created.' : 'Photo added (credit saved in the speaker notes).');
   } catch (err) { status(String(err.message || err), true); }
+}
+let filling = false;
+async function fillImages(auto) {
+  if (filling) return;
+  const todo = [];
+  deck.slides.forEach((sl) => sl.elements.forEach((e) => { if (e.type === 'image' && !e.src && (e.prompt || e.query)) todo.push([sl, e]); }));
+  if (!todo.length) { if (!auto) status('There are no empty picture boxes. Use a layout with a picture, or add one.', true); return; }
+  filling = true;
+  const btn = $('#slides-allimages'); if (btn) btn.disabled = true;
+  let done = 0; let art = 0;
+  for (const [sl, e] of todo) {
+    status(`Adding pictures ${done + 1} of ${todo.length}...`);
+    try {
+      const r = await pictureFor(e, imgMode());
+      e.src = r.src;
+      if (r.credit) sl.notes = `${sl.notes ? `${sl.notes}\n` : ''}${r.credit}`;
+    } catch (_) { e.src = makeArt(e.w, e.h, e.prompt || e.query); art += 1; }
+    done += 1;
+    if (!sl || deck.slides.indexOf(sl) === cur || true) render();
+  }
+  filling = false;
+  if (btn) btn.disabled = false;
+  status(art ? `Pictures added. ${art} could not be found online (no connection or the service is busy), so a designed background was used. Press "Add pictures" later to try again.` : 'Pictures added. Replace any of them from the right panel.');
 }
 
 // ---------- interaction ----------
@@ -227,7 +268,8 @@ function wireStage() {
       }
       if (e.type === 'image') {
         items.push({ label: 'Replace picture...', icon: 'image', run: () => pickImage((src) => mutate(() => { e.src = src; })) });
-        items.push({ label: 'Create picture with AI...', icon: 'sparkle', run: () => generateImageFor(e) });
+        items.push({ label: 'Create picture with AI...', icon: 'sparkle', run: () => generateImageFor(e, 'ai') });
+        items.push({ label: 'Find a web photo', icon: 'image', run: () => generateImageFor(e, 'photos') });
         items.push({ label: 'Fill the whole slide', icon: 'crop', run: run(() => { e.x = 0; e.y = 0; e.w = W; e.h = H; }) });
         items.push({ label: 'Make 50% smaller', icon: 'down', run: run(() => { e.w = Math.round(e.w / 2); e.h = Math.round(e.h / 2); }) });
         items.push({ label: 'Make 25% bigger', icon: 'plus', run: run(() => { e.w = Math.min(W, Math.round(e.w * 1.25)); e.h = Math.min(H, Math.round(e.h * 1.25)); }) });
@@ -409,7 +451,8 @@ export function wireSlidesUi() {
     if (!topic) return status('Describe the presentation topic first.', true);
     const btn = $('#slides-ai-create');
     btn.disabled = true;
-    status('The AI is writing your presentation...');
+    status('The AI is writing your presentation (about a minute with the local AI)...');
+    if (!window.__aiWorkWired) { window.__aiWorkWired = true; window.nilce.onAiWork((m) => { if ($('#slides-ai-create').disabled) status(m); }); }
     const r = await window.nilce.ai('deck', topic, { count: Number($('#slides-ai-count').value) });
     btn.disabled = false;
     if (!r.ok) return status(window.aiFailText(r), true);
@@ -421,7 +464,8 @@ export function wireSlidesUi() {
       docName = `${outline.title.slice(0, 40)}`;
       $('#slides-name').textContent = docName;
       render();
-      status(`Created ${deck.slides.length} slides. Edit anything, or change the theme and layouts.`);
+      status(`Created ${deck.slides.length} slides. Adding pictures...`);
+      fillImages(true);
     } catch (err) { status(`${err.message} Inténtalo de nuevo o usa el modelo de calidad en Ajustes.`, true); }
   });
 
@@ -430,25 +474,7 @@ export function wireSlidesUi() {
 
   // "Auto design": picks a layout for each slide from its content.
   // Creates every empty picture box on every slide, one after another.
-  $('#slides-allimages').addEventListener('click', async () => {
-    const todo = [];
-    deck.slides.forEach((sl, si) => sl.elements.forEach((e) => { if (e.type === 'image' && !e.src && e.prompt) todo.push([si, e]); }));
-    if (!todo.length) return status('No empty picture boxes. Use the "Bullets and image" layout or add an image box.', true);
-    const btn = $('#slides-allimages');
-    btn.disabled = true;
-    let done = 0;
-    for (const [si, e] of todo) {
-      status(`Creating image ${done + 1} of ${todo.length}...`);
-      try {
-        e.src = await window.nilceGenerateImage(e.prompt, Math.round(e.w), Math.round(e.h));
-        done += 1;
-        if (si === cur) render();
-      } catch (err) { status(`${err.message} Created ${done} of ${todo.length}.`, true); btn.disabled = false; render(); return; }
-    }
-    snapshot();
-    btn.disabled = false; render();
-    status(`Created ${done} images.`);
-  });
+  $('#slides-allimages').addEventListener('click', () => fillImages(false));
 
   $('#slides-autodesign').addEventListener('click', () => mutate(() => {
     deck.slides.forEach((s, i) => {

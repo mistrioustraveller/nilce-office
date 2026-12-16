@@ -17,9 +17,9 @@ export async function deckToPptx(deck, title = 'Presentation') {
     for (const e of slide.elements) {
       const pos = { x: e.x / IN, y: e.y / IN, w: e.w / IN, h: e.h / IN };
       if (e.type === 'shape') {
-        s.addShape(e.shape === 'ellipse' ? p.ShapeType.ellipse : p.ShapeType.rect, { ...pos, fill: { color: hex(e.fill) }, line: { color: hex(e.fill), width: 0 } });
+        s.addShape(e.shape === 'ellipse' ? p.ShapeType.ellipse : p.ShapeType.rect, { ...pos, fill: { color: hex(e.fill), transparency: e.alpha != null ? Math.round((1 - e.alpha) * 100) : 0 }, line: { color: hex(e.fill), width: 0, transparency: 100 } });
       } else if (e.type === 'image') {
-        if (e.src) s.addImage({ data: e.src, ...pos });
+        if (e.src) s.addImage({ data: e.src, ...pos, sizing: { type: 'cover', w: pos.w, h: pos.h } });
       } else if (e.type === 'text') {
         const lines = String(e.text || '').split('\n');
         const opts = {

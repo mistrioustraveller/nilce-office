@@ -3,7 +3,7 @@ const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const mammoth = require('mammoth');
 const HTMLToDOCX = require('html-to-docx');
 const importers = require('./importers');
-const { runAction, generateImage } = require('./ai');
+const { runAction, generateImage, searchPhotos, fetchPhoto, slideImage } = require('./ai');
 const localAi = require('./localai');
 const os = require('os');
 const sign = require('./sign');
@@ -408,6 +408,16 @@ ipcMain.handle('share:verify', async (e) => {
   return { ok: true, ...sign.verifyFileSignature(fs.readFileSync(file), JSON.parse(fs.readFileSync(sigFile, 'utf8'))) };
 });
 
+ipcMain.handle('photo:search', async (_e, { query, count, shape }) => {
+  try { return { ok: true, photos: await searchPhotos(query, { count, shape }) }; } catch (err) { return { ok: false, error: String(err.message || err) }; }
+});
+ipcMain.handle('photo:fetch', async (_e, url) => {
+  try { return { ok: true, src: await fetchPhoto(url) }; } catch (err) { return { ok: false, error: String(err.message || err) }; }
+});
+ipcMain.handle('image:slide', async (_e, args) => {
+  try { return { ok: true, ...(await slideImage(readSettings(), args)) }; } catch (err) { return { ok: false, error: String(err.message || err) }; }
+});
+
 ipcMain.handle('ai:image', async (_e, { prompt, w, h }) => {
   try {
     return { ok: true, src: await generateImage(readSettings(), prompt, w, h) };
@@ -419,9 +429,9 @@ ipcMain.handle('ai:image', async (_e, { prompt, w, h }) => {
 if (app.isPackaged) localAi.setBundledDir(path.join(process.resourcesPath, 'models'));
 const modelsDir = () => path.join(app.getPath('userData'), 'models');
 
-ipcMain.handle('ai:run', async (_e, { action, text, options }) => {
+ipcMain.handle('ai:run', async (e, { action, text, options }) => {
   try {
-    return { ok: true, text: await runAction(readSettings(), { modelsDir: modelsDir() }, action, text, options) };
+    return { ok: true, text: await runAction(readSettings(), { modelsDir: modelsDir(), onProgress: (m) => e.sender.send('ai:progress', m) }, action, text, options) };
   } catch (err) {
     return { ok: false, error: String(err.message || err), code: err.code || 'FAILED' };
   }

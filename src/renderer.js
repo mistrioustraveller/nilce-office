@@ -490,6 +490,7 @@ window.nilceGenerateImage = async (prompt, w, h) => {
 
 const aiImgModal = $('#aiimage-modal');
 let aiImgSrc = null;
+let aiImgCredit = '';
 $('#insert-aiimage').addEventListener('click', () => { aiImgModal.hidden = false; });
 $('#aiimg-close').addEventListener('click', () => (aiImgModal.hidden = true));
 $('#aiimg-generate').addEventListener('click', async () => {
@@ -506,9 +507,34 @@ $('#aiimg-generate').addEventListener('click', async () => {
   } catch (err) { st.className = 'hint error'; st.textContent = err.message; }
   $('#aiimg-generate').disabled = false;
 });
+$('#aiimg-photos').addEventListener('click', async () => {
+  const q = $('#aiimg-prompt').value.trim();
+  if (!q) return;
+  const st = $('#aiimg-status'); const grid = $('#aiimg-results');
+  st.hidden = false; st.className = 'hint'; st.textContent = 'Searching free photos...';
+  grid.textContent = '';
+  const shape = $('#aiimg-shape').value;
+  const res = await window.nilce.photoSearch({ query: q, count: 8, shape: shape === '1024x576' ? 'wide' : shape === '576x1024' ? 'tall' : 'square' });
+  if (!res.ok || !res.photos.length) { st.className = 'hint error'; st.textContent = 'No photos found. Try other words, in English if possible, or check your internet connection.'; return; }
+  st.hidden = true;
+  res.photos.forEach((p) => {
+    const b = document.createElement('button'); b.className = 'photo'; b.title = `${p.title} (${p.license}) ${p.source}`;
+    const im = document.createElement('img'); im.src = p.thumb; im.alt = p.title; b.appendChild(im);
+    b.addEventListener('click', async () => {
+      st.hidden = false; st.textContent = 'Downloading the photo...';
+      const f = await window.nilce.photoFetch(p.thumb || p.url);
+      if (!f.ok) { st.className = 'hint error'; st.textContent = f.error; return; }
+      aiImgSrc = f.src; aiImgCredit = `Photo: ${p.title}${p.creator ? ` by ${p.creator}` : ''} (${p.license}) ${p.landing}`;
+      $('#aiimg-preview').src = aiImgSrc; $('#aiimg-preview').style.display = 'block'; st.hidden = true; $('#aiimg-insert').disabled = false;
+    });
+    grid.appendChild(b);
+  });
+});
 $('#aiimg-insert').addEventListener('click', () => {
   if (!aiImgSrc) return;
   aiImgModal.hidden = true;
   restoreSelection();
-  document.execCommand('insertHTML', false, `<p><img src="${aiImgSrc}" alt="AI image: ${$('#aiimg-prompt').value.replace(/"/g, '')}" width="480"></p>`);
+  const cap = aiImgCredit ? `<br><small>${escapeHtml(aiImgCredit)}</small>` : '';
+  document.execCommand('insertHTML', false, `<p><img src="${aiImgSrc}" alt="${$('#aiimg-prompt').value.replace(/"/g, '')}" width="480">${cap}</p>`);
+  aiImgCredit = '';
 });

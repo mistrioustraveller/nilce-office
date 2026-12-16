@@ -34,8 +34,12 @@ contextBridge.exposeInMainWorld('nilce', {
   aiSetupCancel: () => ipcRenderer.invoke('aisetup:cancel'),
   aiSetupRemove: (id) => ipcRenderer.invoke('aisetup:remove', id),
   aiSetupUse: (id) => ipcRenderer.invoke('aisetup:use', id),
+  onAiWork: (cb) => ipcRenderer.on('ai:progress', (_e, m) => cb(m)),
   onAiProgress: (cb) => ipcRenderer.on('aisetup:progress', (_e, p) => cb(p)),
   pdfToHtml: (data) => ipcRenderer.invoke('pdf:toHtml', data),
+  photoSearch: (args) => ipcRenderer.invoke('photo:search', args),
+  photoFetch: (url) => ipcRenderer.invoke('photo:fetch', url),
+  slideImage: (args) => ipcRenderer.invoke('image:slide', args),
   esignPdf: (args) => ipcRenderer.invoke('pdf:esign', args),
   version: () => ipcRenderer.invoke('app:version')
 });

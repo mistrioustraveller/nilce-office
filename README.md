@@ -84,3 +84,8 @@ npm run dist     # build the Windows installer into dist/
 
 ## What is new in 0.12.0
 - **PDF tab**: view PDFs (pages, thumbnails, zoom, search, text selection) and edit them: add text, highlight, draw, rectangles, cover content, place a signature, rotate/delete/reorder/insert pages, merge PDFs, convert the text to an editable document, save and print.
+
+## What is new in 0.13.0
+- **Creative presentations**: the AI plans the story first and then writes each slide one by one. New layouts (cover with photo, section, quote, big numbers, picture left, full photo, closing) and themes, with varied rhythm.
+- **Pictures**: after creating a deck, the empty picture boxes fill automatically with free web photos (Openverse / Wikimedia Commons, credit saved in the speaker notes) or AI images (Pollinations, anonymous tier may show a small watermark), with designed art as a last resort. Also available in Docs ("Find web photos") and per slide.
+- For better text in presentations, download the "Mejor calidad" AI in Settings (slower, needs more RAM). Prompts and image searches are sent to those free third-party services.

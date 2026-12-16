@@ -222,8 +222,10 @@
           <label>Slides <select id="slides-ai-count"><option>5</option><option selected>8</option><option>10</option><option>12</option></select></label>
           <label>Design <select id="slides-ai-theme"></select></label>
           <button id="slides-ai-create" class="primary">Create with AI</button>
+          <p class="hint">Tip: for better presentations, download the "Mejor calidad" AI in Settings.</p>
           <button id="slides-autodesign">Auto design all slides</button>
-          <button id="slides-allimages">Create images with AI</button>
+          <label>Pictures from <select id="slides-img-mode"><option value="photos">Web photos (fast)</option><option value="ai">AI images (slower)</option></select></label>
+          <button id="slides-allimages">Add pictures to empty boxes</button>
           <hr>
           <h3>Properties</h3>
           <div id="slides-props" class="slides-props"></div>
@@ -445,12 +447,14 @@ Q4, 210, 120</textarea></label>
 
   <div id="aiimage-modal" class="modal" hidden>
     <div class="modal-card">
-      <h2>Create an image with AI</h2>
+      <h2>Pictures: AI or web photos</h2>
       <label>Describe the picture <textarea id="aiimg-prompt" rows="3" placeholder="A friendly robot reading a book, watercolor style"></textarea></label>
       <label>Shape <select id="aiimg-shape"><option value="768x768">Square</option><option value="1024x576">Wide</option><option value="576x1024">Tall</option></select></label>
+      <div id="aiimg-results" class="photo-grid"></div>
       <div class="wa-preview"><img id="aiimg-preview" alt="" style="max-width:100%;display:none"><span id="aiimg-status" class="hint">The picture will appear here.</span></div>
       <div class="modal-actions">
-        <button id="aiimg-generate" class="primary">Create</button>
+        <button id="aiimg-generate" class="primary">Create with AI</button>
+        <button id="aiimg-photos">Find web photos</button>
         <button id="aiimg-insert" disabled>Insert in document</button>
         <button id="aiimg-close">Close</button>
       </div>

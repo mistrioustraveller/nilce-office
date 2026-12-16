@@ -18,7 +18,7 @@ test('builds a deck with a title slide plus one slide per outline item', () => {
   const o = parseDeckJson('{"title":"T","slides":[{"title":"A","bullets":["1","2"]},{"title":"B","bullets":["1","2","3","4","5","6"]}]}');
   const d = deckFromOutline(o, 'night');
   assert.equal(d.slides.length, 3);
-  assert.equal(d.slides[2].layout, 'two');
+  assert.notEqual(d.slides[2].layout, 'content');
   assert.equal(d.slides[0].bg, themeById('night').bg);
 });
 

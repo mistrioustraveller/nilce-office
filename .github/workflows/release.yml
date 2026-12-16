@@ -34,6 +34,12 @@ jobs:
           ls -l build-models
       - name: Build installer
         run: npm run dist
+      - name: Self-test the packaged AI
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/win-unpacked/Nilce Office.exe" -ArgumentList "--ai-selftest","--out=$PWD/selftest.txt" -Wait -PassThru
+          if (Test-Path selftest.txt) { Get-Content selftest.txt } else { Write-Host "no selftest output; exit code $($p.ExitCode)" }
+          if ($p.ExitCode -ne 0) { exit 1 }
       - name: Publish release
         if: ${{ github.event_name != 'pull_request' }}
         shell: bash

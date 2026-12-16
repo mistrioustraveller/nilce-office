@@ -431,6 +431,26 @@ ipcMain.handle('aisetup:use', (_e, id) => { writeSettings({ localModel: id }); r
 
 ipcMain.handle('app:version', () => app.getVersion());
 
+// Self-test used by the build: runs the AI exactly as the packaged app does and exits 0 only if it answers.
+if (process.argv.includes('--ai-selftest')) {
+  const outArg = process.argv.find((a) => a.startsWith('--out='));
+  const outFile = outArg ? outArg.slice(6) : path.join(app.getPath('temp'), 'nilce-ai-selftest.txt');
+  app.whenReady().then(async () => {
+    const lines = [`packaged=${app.isPackaged}`, `resources=${process.resourcesPath}`, `arch=${process.arch} platform=${process.platform}`];
+    let code = 1;
+    try {
+      const bundled = path.join(process.resourcesPath, 'models');
+      lines.push(`bundledDir=${bundled} exists=${fs.existsSync(bundled)} files=${fs.existsSync(bundled) ? fs.readdirSync(bundled).join(',') : ''}`);
+      const text = await runAction({ ...readSettings(), aiProvider: 'auto' }, { modelsDir: modelsDir() }, 'fix', 'Ola komo estas, yo estoi byen', {});
+      lines.push(`ANSWER: ${text}`);
+      code = text && text.trim() ? 0 : 1;
+    } catch (err) {
+      lines.push(`ERROR code=${err.code} message=${err.message}`, String(err.stack || ''));
+    }
+    fs.writeFileSync(outFile, lines.join('\n'));
+    app.exit(code);
+  });
+} else
 app.whenReady().then(() => {
   createWindow();
   app.on('activate', () => {
